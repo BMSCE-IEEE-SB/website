@@ -1,0 +1,1869 @@
+/* =========================================================
+   IEEE WEEK 2026 — THE GREEN PARADIGM
+   Scoped strictly under .ieee-week-root so global site styles
+   remain untouched when navigating back to the main site.
+   ========================================================= */
+
+.ieee-week-root {
+  --bg-maroon: #540228;
+  --bg-maroon-deep: #650439;
+  --gold: #f6b32b;
+  --gold-bright: #f6b32b;
+  --chocolate: #905101;
+  --green: #1c5135;
+  --green-luminous: #52c987;
+  --cream: #ffffff;
+  --cream-muted: rgba(255, 255, 255, 0.9);
+
+  position: relative;
+  min-height: 100vh;
+  background-color: var(--bg-maroon);
+  color: var(--cream);
+  font-family: var(--font-garamond), 'EB Garamond', Georgia, serif;
+  font-size: 1.15rem;
+  line-height: 1.65;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+.ieee-week-root *,
+.ieee-week-root *::before,
+.ieee-week-root *::after {
+  box-sizing: border-box;
+}
+
+.ieee-week-root ::selection {
+  background: rgba(201, 162, 39, 0.28);
+  color: var(--cream);
+}
+
+.ieee-week-root .font-cinzel {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+}
+
+.ieee-week-root .font-garamond {
+  font-family: var(--font-garamond), 'EB Garamond', Georgia, serif;
+}
+
+/* =========================================================
+   SCROLL DRIVER & FIXED LAYER STACK
+   ========================================================= */
+
+.ieee-week-root .scroll-driver {
+  height: 520vh;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ieee-week-root #webgl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: block;
+  pointer-events: none;
+}
+
+.ieee-week-root #stages-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ieee-week-root #hero-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+}
+
+/* Seigaiha radial-gradient pattern + deep maroon vignette */
+.ieee-week-root .hero-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-maroon);
+  background-image:
+    radial-gradient(
+      circle at 50% 100%,
+      transparent 55%,
+      rgba(201, 162, 39, 0.12) 55%,
+      rgba(201, 162, 39, 0.12) 65%,
+      transparent 65%
+    ),
+    radial-gradient(
+      circle at 0% 50%,
+      transparent 55%,
+      rgba(201, 162, 39, 0.08) 55%,
+      rgba(201, 162, 39, 0.08) 65%,
+      transparent 65%
+    ),
+    radial-gradient(
+      circle at 100% 50%,
+      transparent 55%,
+      rgba(201, 162, 39, 0.08) 55%,
+      rgba(201, 162, 39, 0.08) 65%,
+      transparent 65%
+    );
+  background-size: 44px 22px;
+  pointer-events: none;
+  z-index: 0;
+  will-change: opacity;
+}
+
+.ieee-week-root .hero-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 45%,
+    rgba(24, 3, 15, 0.65) 100%
+  );
+  z-index: 0;
+}
+
+/* Ambient drifting gold-ink dust canvas */
+.ieee-week-root #gold-dust-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  will-change: opacity;
+}
+
+/* =========================================================
+   CORE INK-WASH & BRUSH REVEAL PRIMITIVES
+   ========================================================= */
+
+.ieee-week-root .border-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.ieee-week-root .border-rect {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.75;
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ieee-week-root .border-rect--inner {
+  fill: none;
+  stroke-width: 0.75;
+  stroke: rgba(201, 162, 39, 0.55);
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  transition: stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+}
+
+.ieee-week-root .corner-ornament {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 160;
+  stroke-dashoffset: 160;
+  transition: stroke-dashoffset 0.7s ease 0.45s;
+}
+
+.ieee-week-root .corner-ornament--inner {
+  fill: none;
+  stroke: rgba(229, 193, 88, 0.7);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  transition: stroke-dashoffset 0.65s ease 0.6s;
+}
+
+.ieee-week-root .corner-dot {
+  fill: var(--gold-bright);
+  opacity: 0;
+  transition: opacity 0.4s ease 0.85s;
+}
+
+.ieee-week-root .visible .border-rect,
+.ieee-week-root .visible .border-rect--inner,
+.ieee-week-root .visible .corner-ornament,
+.ieee-week-root .visible .corner-ornament--inner {
+  stroke-dashoffset: 0;
+}
+
+.ieee-week-root .visible .corner-dot {
+  opacity: 0.9;
+}
+
+/* Left-to-right brush clip-path sweep */
+.ieee-week-root .sweep-text {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0.15;
+  transition:
+    clip-path 1.15s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.75s ease;
+}
+
+.ieee-week-root .visible .sweep-text {
+  clip-path: inset(0 0% 0 0);
+  opacity: 1;
+}
+
+/* Ink-bleed bloom */
+.ieee-week-root .ink-bleed {
+  opacity: 0;
+  filter: blur(20px);
+  transform: scale(0.86);
+  transition:
+    opacity 1.35s ease,
+    filter 1.5s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ieee-week-root .visible .ink-bleed {
+  opacity: 1;
+  filter: blur(0px);
+  transform: scale(1);
+}
+
+/* Gold particle splatter */
+.ieee-week-root .splat-anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.ieee-week-root .splat-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.ieee-week-root .splat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--sz, 4px);
+  height: var(--sz, 4px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #fff5cc 0%,
+    var(--gold-bright) 45%,
+    var(--gold) 100%
+  );
+  box-shadow:
+    0 0 8px #c9a227,
+    0 0 16px rgba(229, 193, 88, 0.55);
+  pointer-events: none;
+  z-index: 12;
+  animation: ieeeWeekSplat var(--dur, 0.95s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ieeeWeekSplat {
+  0% {
+    transform: translate(-50%, -50%) scale(1.35);
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)))
+      rotate(var(--rot)) scale(0.15);
+    opacity: 0;
+  }
+}
+
+/* Imperial Hanko Seal Stamp (crimson & gold chop) */
+.ieee-week-root .hanko-seal {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  background: linear-gradient(145deg, #a81c26 0%, #7d1119 100%);
+  border: 2px solid var(--gold);
+  outline: 1px solid rgba(201, 162, 39, 0.55);
+  outline-offset: 3px;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.45),
+    inset 0 0 8px rgba(38, 5, 24, 0.45);
+  color: var(--gold-bright);
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 900;
+  font-size: 0.62rem;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-align: center;
+  filter: url(#ink-rough);
+  opacity: 0;
+  transform: scale(1.75) rotate(-10deg);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ieee-week-root .hanko-seal > span {
+  display: block;
+}
+
+.ieee-week-root .hanko-seal .hanko-sub {
+  font-size: 0.54rem;
+  letter-spacing: 0.14em;
+  border-top: 1px solid rgba(229, 193, 88, 0.6);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+
+.ieee-week-root .visible .hanko-seal {
+  animation: hankoStamp 0.62s cubic-bezier(0.22, 1.35, 0.36, 1) var(--stamp-delay, 0.75s) forwards;
+}
+
+@keyframes hankoStamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.85) rotate(-11deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-3deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.04) rotate(-4deg);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+
+/* Animated calligraphic brush-stroke divider */
+.ieee-week-root .brush-divider {
+  width: min(320px, 72vw);
+  height: 24px;
+  margin: 0.85rem auto 0;
+  display: block;
+  filter: url(#ink-rough);
+  overflow: visible;
+}
+
+.ieee-week-root .brush-divider .brush-main {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 380;
+  stroke-dashoffset: 380;
+  transition: stroke-dashoffset 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+}
+
+.ieee-week-root .brush-divider .brush-wisp {
+  fill: none;
+  stroke: rgba(229, 193, 88, 0.65);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  transition: stroke-dashoffset 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.5s;
+}
+
+.ieee-week-root .brush-divider .brush-center {
+  fill: var(--gold-bright);
+  opacity: 0;
+  transform-origin: center;
+  transition: opacity 0.45s ease 0.85s;
+}
+
+.ieee-week-root .visible .brush-divider .brush-main,
+.ieee-week-root .visible .brush-divider .brush-wisp {
+  stroke-dashoffset: 0;
+}
+
+.ieee-week-root .visible .brush-divider .brush-center {
+  opacity: 1;
+}
+
+/* =========================================================
+   OPENING HERO PORTAL (#hero-portal)
+   ========================================================= */
+
+.ieee-week-root .hero {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.25rem, 3vh, 2.5rem) clamp(1.5rem, 5vw, 4rem) clamp(4.5rem, 11vh, 7.5rem);
+  text-align: center;
+  overflow: hidden;
+}
+
+.ieee-week-root .hero-frame {
+  position: absolute;
+  inset: clamp(14px, 2.4vw, 28px);
+  pointer-events: none;
+  z-index: 2;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.ieee-week-root .hero-frame .border-rect {
+  transition-duration: 1.4s;
+}
+
+.ieee-week-root .hero-frame .border-rect--inner {
+  transition-duration: 1.6s;
+  transition-delay: 0.25s;
+}
+
+.ieee-week-root .hero-content {
+  position: relative;
+  z-index: 3;
+  max-width: 960px;
+  width: 100%;
+  padding: 0.75rem 1rem 1rem;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.ieee-week-root .hero-kicker {
+  font-family: var(--font-coinage), var(--font-cinzel), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(0.78rem, 1.4vw, 1rem);
+  letter-spacing: 0.28em;
+  color: var(--gold);
+  margin-bottom: 1rem;
+  display: inline-block;
+  transition-delay: 0.08s;
+}
+
+.ieee-week-root .hero-title {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 900;
+  font-size: clamp(2.5rem, 7.2vw, 5.6rem);
+  line-height: 1.08;
+  letter-spacing: 0.06em;
+  color: var(--cream);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+  margin-bottom: 0.85rem;
+}
+
+.ieee-week-root .hero-title .word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+@keyframes ieeeHeroCharEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.74) rotate(-4deg);
+    filter: blur(6px);
+    color: var(--gold-bright);
+    text-shadow: 0 0 22px rgba(229, 193, 88, 0.85);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.06) rotate(0deg);
+    filter: blur(0px);
+    color: var(--gold-bright);
+    text-shadow: 0 0 26px rgba(229, 193, 88, 0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+    filter: blur(0px);
+    color: var(--cream);
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.ieee-week-root .hero-title .char {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(22px) scale(0.74);
+  will-change: transform, opacity, filter;
+}
+
+.ieee-week-root .hero.visible .hero-title .char {
+  animation-name: ieeeHeroCharEnter;
+  animation-duration: 0.88s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.ieee-week-root .hero-theme-wrap {
+  margin: 0.4rem auto 1.05rem;
+  display: inline-block;
+  padding: 0.25rem 1.25rem;
+  position: relative;
+}
+
+.ieee-week-root .hero-theme {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(1.85rem, 4vw, 3rem);
+  letter-spacing: 0.03em;
+  color: var(--green-luminous);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  transition-delay: 1.2s;
+}
+
+.ieee-week-root .hero-divider {
+  width: min(300px, 68vw);
+  height: 24px;
+  margin: 0.3rem auto 1rem;
+  display: block;
+  filter: url(#ink-rough);
+  overflow: visible;
+}
+
+.ieee-week-root .hero-divider .brush-main {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 380;
+  stroke-dashoffset: 380;
+  transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1.38s;
+}
+
+.ieee-week-root .hero-divider .brush-wisp {
+  fill: none;
+  stroke: rgba(229, 193, 88, 0.65);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.5s;
+}
+
+.ieee-week-root .hero-divider .brush-center {
+  fill: var(--gold-bright);
+  opacity: 0;
+  transition: opacity 0.4s ease 1.72s;
+}
+
+.ieee-week-root .hero.visible .hero-divider .brush-main,
+.ieee-week-root .hero.visible .hero-divider .brush-wisp {
+  stroke-dashoffset: 0;
+}
+
+.ieee-week-root .hero.visible .hero-divider .brush-center {
+  opacity: 1;
+}
+
+.ieee-week-root .hero-dates {
+  font-family: var(--font-coinage), var(--font-cinzel), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(0.9rem, 1.65vw, 1.18rem);
+  letter-spacing: 0.2em;
+  color: var(--gold-bright);
+  display: inline-block;
+  transition-delay: 1.62s;
+}
+
+.ieee-week-root .hero-hashtag-row {
+  margin-top: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.ieee-week-root .hero-hashtag {
+  font-family: var(--font-garamond), 'EB Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(0.95rem, 1.5vw, 1.12rem);
+  letter-spacing: 0.14em;
+  color: rgba(245, 230, 200, 0.82);
+  transition-delay: 1.78s;
+}
+
+.ieee-week-root .hero-hanko {
+  --stamp-delay: 1.88s;
+  width: 46px;
+  height: 46px;
+  font-size: 0.56rem;
+}
+
+.ieee-week-root .scroll-cue-wrap {
+  position: relative;
+  margin-top: 0.95rem;
+  display: flex;
+  justify-content: center;
+  z-index: 4;
+  will-change: opacity;
+}
+
+.ieee-week-root .scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  border-radius: 9999px;
+  padding: 0.42rem 1.15rem;
+  font-family: var(--font-garamond), 'EB Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  letter-spacing: 0.16em;
+  color: rgba(245, 230, 200, 0.82);
+  cursor: pointer;
+  transition-delay: 1.95s;
+  transition-property: clip-path, opacity, color, border-color, background-color;
+  white-space: nowrap;
+}
+
+.ieee-week-root .scroll-cue:hover,
+.ieee-week-root .scroll-cue:focus-visible {
+  outline: none;
+  color: var(--gold-bright);
+  border-color: var(--gold-bright);
+  background: rgba(38, 5, 24, 0.55);
+}
+
+/* Animated gold & emerald ink cloud formations at bottom of Hero */
+.ieee-week-root .cloud-bank {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -24px;
+  height: 165px;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+  filter: url(#ink-rough);
+}
+
+.ieee-week-root .cloud-curtain-left,
+.ieee-week-root .cloud-curtain-center,
+.ieee-week-root .cloud-curtain-right {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: none;
+  will-change: transform, opacity;
+}
+
+.ieee-week-root .cloud-blob {
+  position: absolute;
+  bottom: -35px;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(229, 193, 88, 0.42) 0%,
+    rgba(26, 92, 58, 0.36) 48%,
+    rgba(201, 162, 39, 0.14) 70%,
+    rgba(201, 162, 39, 0) 84%
+  );
+  border: 1px solid rgba(229, 193, 88, 0.32);
+  border-radius: 50%;
+  filter: blur(20px);
+  opacity: 0;
+  transform: scale(0.25) translateY(30px);
+  transition:
+    opacity 1.4s ease,
+    filter 1.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1.6s cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 2s ease;
+}
+
+.ieee-week-root .hero.visible .cloud-blob {
+  opacity: 1;
+  filter: blur(2px);
+  transform: scale(1) translateY(0);
+  animation: cloudMorph 9s ease-in-out infinite alternate;
+}
+
+.ieee-week-root .cloud-1 {
+  left: -4%;
+  width: 28%;
+  height: 130px;
+  transition-delay: 0.9s;
+  animation-delay: 0s !important;
+}
+
+.ieee-week-root .cloud-2 {
+  left: 18%;
+  width: 24%;
+  height: 110px;
+  transition-delay: 1.15s;
+  animation-delay: -2.2s !important;
+}
+
+.ieee-week-root .cloud-3 {
+  left: 39%;
+  width: 26%;
+  height: 125px;
+  transition-delay: 1.35s;
+  animation-delay: -4.1s !important;
+}
+
+.ieee-week-root .cloud-4 {
+  left: 61%;
+  width: 22%;
+  height: 105px;
+  transition-delay: 1.5s;
+  animation-delay: -1.5s !important;
+}
+
+.ieee-week-root .cloud-5 {
+  right: -4%;
+  width: 26%;
+  height: 135px;
+  transition-delay: 1.65s;
+  animation-delay: -3.3s !important;
+}
+
+@keyframes cloudMorph {
+  0% {
+    border-radius: 58% 42% 38% 62% / 55% 60% 40% 45%;
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    border-radius: 44% 56% 62% 38% / 48% 42% 58% 52%;
+    transform: translateY(-7px) scale(1.03);
+  }
+  100% {
+    border-radius: 62% 38% 45% 55% / 42% 58% 42% 58%;
+    transform: translateY(-2px) scale(0.98);
+  }
+}
+
+/* =========================================================
+   CALM FULL-SCREEN PAGE STAGES (MANIFESTO, CHRONICLE, INVOCATION)
+   ========================================================= */
+
+.ieee-week-root .page-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(4.25rem, 7vh, 5.5rem) clamp(4.5rem, 9vw, 8.5rem) clamp(2rem, 5vh, 3.25rem);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.ieee-week-root .page-stage::-webkit-scrollbar {
+  display: none;
+}
+
+.ieee-week-root .page-stage.is-active {
+  pointer-events: auto;
+}
+
+.ieee-week-root .page-stage-inner {
+  width: 100%;
+  max-width: 1080px;
+  margin: auto;
+}
+
+/* Stage 1: Manifesto */
+.ieee-week-root .pavilion-manifesto {
+  width: min(780px, 100%);
+  margin: 0 auto;
+}
+
+.ieee-week-root .manifesto-heading-wrap {
+  text-align: center;
+  margin-bottom: 1.35rem;
+}
+
+.ieee-week-root .section-eyebrow {
+  font-family: var(--font-coinage), var(--font-cinzel), Georgia, serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.ieee-week-root .section-heading-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.ieee-week-root .section-heading {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.5rem, 3.2vw, 2.35rem);
+  color: var(--cream);
+  letter-spacing: 0.06em;
+  display: inline-block;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+}
+
+.ieee-week-root .section-hanko {
+  --stamp-delay: 0.45s;
+  width: 44px;
+  height: 44px;
+  font-size: 0.54rem;
+}
+
+.ieee-week-root .about-card {
+  position: relative;
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1.5rem, 4.2vw, 3.25rem);
+  background: linear-gradient(
+    165deg,
+    rgba(38, 5, 24, 0.84) 0%,
+    rgba(61, 10, 40, 0.72) 100%
+  );
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 20px 60px rgba(10, 1, 7, 0.62),
+    0 0 36px rgba(201, 162, 39, 0.12);
+}
+
+.ieee-week-root .about-hanko {
+  position: absolute;
+  right: clamp(0.85rem, 2.5vw, 1.65rem);
+  bottom: clamp(0.85rem, 2.2vw, 1.45rem);
+  --stamp-delay: 0.28s;
+}
+
+.ieee-week-root .about-body {
+  max-width: 660px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.ieee-week-root .about-line {
+  font-size: clamp(1.02rem, 1.55vw, 1.22rem);
+  color: var(--cream-muted);
+  margin-bottom: 1rem;
+}
+
+.ieee-week-root .about-line:last-child {
+  margin-bottom: 0;
+}
+
+.ieee-week-root .visible .about-line-1 {
+  transition-delay: 0.05s;
+}
+
+.ieee-week-root .visible .about-line-2 {
+  transition-delay: 0.12s;
+}
+
+.ieee-week-root .visible .about-line-3 {
+  transition-delay: 0.19s;
+}
+
+.ieee-week-root .about-highlight {
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.ieee-week-root .about-green {
+  color: var(--green-luminous);
+  font-style: normal;
+}
+
+.ieee-week-root .manifesto-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(201, 162, 39, 0.24);
+}
+
+.ieee-week-root .manifesto-pillar {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  padding: 0.35rem 0.9rem;
+  background: rgba(26, 92, 58, 0.35);
+  border: 1px solid rgba(201, 162, 39, 0.45);
+}
+
+/* Stage 2: Events Showcase & Split Chronicle Layout */
+.ieee-week-root .chronicle-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  align-items: stretch;
+  width: 100%;
+}
+
+.ieee-week-root .chronicle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.ieee-week-root .chronicle-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.95rem 1.15rem;
+  background: linear-gradient(
+    145deg,
+    rgba(38, 5, 24, 0.78) 0%,
+    rgba(50, 8, 33, 0.65) 100%
+  );
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  color: var(--cream);
+  cursor: pointer;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    background 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.ieee-week-root .chronicle-item:hover,
+.ieee-week-root .chronicle-item:focus-visible {
+  outline: none;
+  transform: translateX(4px);
+  border-color: rgba(229, 193, 88, 0.72);
+  background: linear-gradient(
+    145deg,
+    rgba(48, 8, 31, 0.9) 0%,
+    rgba(61, 10, 40, 0.8) 100%
+  );
+}
+
+.ieee-week-root .chronicle-item.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(
+    145deg,
+    rgba(26, 92, 58, 0.38) 0%,
+    rgba(38, 5, 24, 0.92) 100%
+  );
+  box-shadow:
+    0 12px 30px rgba(10, 1, 7, 0.52),
+    0 0 22px rgba(201, 162, 39, 0.18);
+}
+
+.ieee-week-root .chronicle-detail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  background: linear-gradient(
+    155deg,
+    rgba(38, 5, 24, 0.88) 0%,
+    rgba(50, 8, 33, 0.78) 100%
+  );
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 20px 56px rgba(10, 1, 7, 0.65),
+    0 0 32px rgba(201, 162, 39, 0.14);
+}
+
+.ieee-week-root .chronicle-highlights {
+  list-style: none;
+  margin: 0.9rem 0 1.35rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ieee-week-root .chronicle-highlights li {
+  position: relative;
+  padding-left: 1.15rem;
+  font-size: 0.98rem;
+  color: var(--cream-muted);
+}
+
+.ieee-week-root .chronicle-highlights li::before {
+  content: '◆';
+  position: absolute;
+  left: 0;
+  top: 0.05rem;
+  font-size: 0.62rem;
+  color: var(--gold-bright);
+}
+
+/* Horizontal multi-event session rail inside Day folio (scales to N events/day) */
+.ieee-week-root .chronicle-session-rail {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(201, 162, 39, 0.55) rgba(38, 5, 24, 0.45);
+}
+
+.ieee-week-root .chronicle-session-rail::-webkit-scrollbar {
+  height: 5px;
+}
+
+.ieee-week-root .chronicle-session-rail::-webkit-scrollbar-track {
+  background: rgba(38, 5, 24, 0.5);
+}
+
+.ieee-week-root .chronicle-session-rail::-webkit-scrollbar-thumb {
+  background: rgba(201, 162, 39, 0.55);
+  border-radius: 9999px;
+}
+
+.ieee-week-root .chronicle-session-rail::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-bright);
+}
+
+/* Spotlight entrance on Day or Event switch */
+@keyframes ieeeSpotlightEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--spotlight-offset, 20px)) scale(0.975);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.ieee-week-root .chronicle-spotlight-enter {
+  animation-name: ieeeSpotlightEnter;
+  animation-duration: 0.4s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+/* Event Cards (shared across stage showcase & detail view) */
+.ieee-week-root .pavilion-event {
+  width: min(440px, 100%);
+}
+
+.ieee-week-root .event-card {
+  position: relative;
+  padding: 2rem 1.85rem 1.9rem;
+  background: linear-gradient(
+    155deg,
+    rgba(38, 5, 24, 0.86) 0%,
+    rgba(50, 8, 33, 0.74) 100%
+  );
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 270px;
+  box-shadow:
+    0 18px 50px rgba(10, 1, 7, 0.65),
+    0 0 28px rgba(201, 162, 39, 0.12);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.38s ease,
+    background 0.38s ease;
+  cursor: pointer;
+}
+
+.ieee-week-root .event-card:hover,
+.ieee-week-root .event-card:focus-visible {
+  transform: translateY(-4px);
+  outline: none;
+  background: linear-gradient(
+    155deg,
+    rgba(48, 8, 31, 0.94) 0%,
+    rgba(64, 11, 42, 0.84) 100%
+  );
+  box-shadow:
+    0 20px 54px rgba(10, 1, 7, 0.72),
+    0 0 30px rgba(201, 162, 39, 0.25);
+}
+
+.ieee-week-root .event-card .border-rect {
+  transition:
+    stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.3s ease;
+}
+
+.ieee-week-root .event-card:hover .border-rect,
+.ieee-week-root .event-card:focus-visible .border-rect {
+  stroke: var(--gold-bright);
+}
+
+.ieee-week-root .event-card .border-rect--inner {
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+}
+
+.ieee-week-root .event-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
+.ieee-week-root .event-badge {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  padding: 0.32rem 0.75rem;
+  color: var(--cream);
+  background: rgba(26, 92, 58, 0.9);
+  border: 1px solid rgba(201, 162, 39, 0.75);
+  transition:
+    opacity 0.4s ease 0.06s,
+    filter 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.06s,
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.06s;
+}
+
+.ieee-week-root .event-day {
+  font-size: 0.92rem;
+  font-style: italic;
+  color: var(--gold);
+  transition-delay: 0.08s;
+}
+
+.ieee-week-root .event-title-wrap {
+  position: relative;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.45rem;
+}
+
+.ieee-week-root .event-title {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.28rem;
+  line-height: 1.3;
+  color: var(--cream);
+  transition-delay: 0.06s;
+}
+
+.ieee-week-root .event-title-underline {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 8px;
+  pointer-events: none;
+  filter: url(#ink-rough);
+  overflow: visible;
+}
+
+.ieee-week-root .event-title-underline path {
+  fill: none;
+  stroke: var(--gold-bright);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ieee-week-root .event-card:hover .event-title-underline path,
+.ieee-week-root .event-card:focus-visible .event-title-underline path {
+  stroke-dashoffset: 0;
+}
+
+.ieee-week-root .event-desc {
+  font-size: 1.02rem;
+  line-height: 1.55;
+  color: var(--cream-muted);
+  margin-bottom: 1.25rem;
+  transition-delay: 0.14s;
+}
+
+.ieee-week-root .event-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid rgba(201, 162, 39, 0.24);
+  padding-top: 0.75rem;
+}
+
+.ieee-week-root .event-meta {
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+  transition-delay: 0.2s;
+}
+
+.ieee-week-root .event-seal-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ieee-week-root .event-inspect-hint {
+  font-size: 0.78rem;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: rgba(245, 230, 200, 0.6);
+  transition: color 0.3s ease;
+}
+
+.ieee-week-root .event-card:hover .event-inspect-hint {
+  color: var(--gold-bright);
+}
+
+.ieee-week-root .event-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(201, 162, 39, 0.6);
+  outline: 1px solid rgba(201, 162, 39, 0.28);
+  outline-offset: 2px;
+  background: rgba(125, 17, 25, 0.55);
+  color: var(--gold);
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 900;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  filter: url(#ink-rough);
+  opacity: 0.5;
+  transform: rotate(-6deg) scale(0.92);
+  transition:
+    opacity 0.35s ease,
+    transform 0.42s cubic-bezier(0.22, 1.35, 0.36, 1),
+    background 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.ieee-week-root .event-card:hover .event-seal,
+.ieee-week-root .event-card:focus-visible .event-seal {
+  opacity: 1;
+  transform: rotate(-2deg) scale(1.08);
+  background: linear-gradient(145deg, #a81c26 0%, #7d1119 100%);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(201, 162, 39, 0.45);
+}
+
+/* Stage 3: Closing Invocation */
+.ieee-week-root .pavilion-finale {
+  width: min(640px, 100%);
+  margin: 0 auto;
+}
+
+.ieee-week-root .finale-card {
+  position: relative;
+  padding: clamp(2.25rem, 4.5vw, 3.5rem) clamp(1.5rem, 4vw, 3rem);
+  text-align: center;
+  background: linear-gradient(
+    165deg,
+    rgba(84, 2, 40, 0.94) 0%,
+    rgba(144, 81, 1, 0.72) 100%
+  );
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 24px 70px rgba(10, 1, 7, 0.72),
+    0 0 42px rgba(246, 179, 43, 0.16);
+}
+
+.ieee-week-root .finale-hanko {
+  width: 84px;
+  height: 84px;
+  font-size: 0.76rem;
+  margin: 0.85rem auto 1.2rem;
+  --stamp-delay: 0.45s;
+}
+
+.ieee-week-root .finale-hanko .hanko-sub {
+  font-size: 0.64rem;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.ieee-week-root .finale-title {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 900;
+  font-size: clamp(1.38rem, 2.75vw, 2.05rem);
+  letter-spacing: 0.05em;
+  color: var(--cream);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+  margin-bottom: 0.6rem;
+  transition-delay: 0.14s;
+}
+
+.ieee-week-root .finale-sub {
+  font-family: var(--font-coinage), var(--font-cinzel), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(0.74rem, 1.15vw, 0.92rem);
+  letter-spacing: 0.14em;
+  color: var(--gold-bright);
+  margin-bottom: 0.45rem;
+  transition-delay: 0.22s;
+}
+
+.ieee-week-root .finale-hashtag {
+  font-style: italic;
+  letter-spacing: 0.14em;
+  color: var(--green-luminous);
+  margin-bottom: 1.15rem;
+  transition-delay: 0.28s;
+}
+
+.ieee-week-root .finale-closing {
+  max-width: 500px;
+  margin: 0 auto 1.55rem;
+  font-size: 1.02rem;
+  color: var(--cream-muted);
+}
+
+.ieee-week-root .finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.ieee-week-root .btn-imperial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.78rem 1.7rem;
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bg-maroon-deep);
+  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold) 100%);
+  border: 1px solid var(--gold-bright);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    filter 0.28s ease;
+}
+
+.ieee-week-root .btn-imperial:hover,
+.ieee-week-root .btn-imperial:focus-visible {
+  transform: translateY(-2px);
+  outline: none;
+  box-shadow:
+    0 8px 24px rgba(201, 162, 39, 0.45),
+    0 0 18px rgba(229, 193, 88, 0.4);
+}
+
+.ieee-week-root .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.78rem 1.45rem;
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream);
+  background: rgba(38, 5, 24, 0.6);
+  border: 1px solid rgba(201, 162, 39, 0.55);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 0.28s ease,
+    border-color 0.28s ease,
+    color 0.28s ease,
+    background 0.28s ease;
+}
+
+.ieee-week-root .btn-ghost:hover,
+.ieee-week-root .btn-ghost:focus-visible {
+  transform: translateY(-2px);
+  outline: none;
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: rgba(61, 10, 40, 0.85);
+}
+
+/* =========================================================
+   RIGHT-EDGE CHAPTER & PROGRESS DOCK (#chapter-nav)
+   ========================================================= */
+
+.ieee-week-root #chapter-nav {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1.05rem;
+  padding: 0.75rem 0.45rem;
+  pointer-events: auto;
+}
+
+.ieee-week-root .chapter-rail {
+  position: absolute;
+  right: 11px;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  background: rgba(201, 162, 39, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ieee-week-root .chapter-rail-fill {
+  width: 100%;
+  height: var(--chapter-progress, 0%);
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-bright) 100%);
+  box-shadow: 0 0 8px rgba(229, 193, 88, 0.7);
+  transition:
+    height 0.14s ease-out,
+    width 0.14s ease-out;
+}
+
+.ieee-week-root .chapter-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.2rem 0.25rem;
+  color: rgba(245, 230, 200, 0.58);
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: color 0.25s ease;
+}
+
+.ieee-week-root .chapter-btn:hover,
+.ieee-week-root .chapter-btn:focus-visible {
+  outline: none;
+  color: var(--cream);
+}
+
+.ieee-week-root .chapter-label {
+  opacity: 0;
+  transform: translateX(6px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+  background: rgba(38, 5, 24, 0.85);
+  padding: 0.18rem 0.5rem;
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ieee-week-root .chapter-mobile-label {
+  display: none;
+}
+
+.ieee-week-root .chapter-btn:hover .chapter-label,
+.ieee-week-root .chapter-btn:focus-visible .chapter-label,
+.ieee-week-root .chapter-btn.active .chapter-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.ieee-week-root .chapter-btn.active {
+  color: var(--gold-bright);
+}
+
+.ieee-week-root .chapter-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold);
+  background: var(--bg-maroon-deep);
+  transition:
+    transform 0.28s ease,
+    background 0.28s ease,
+    box-shadow 0.28s ease;
+  position: relative;
+  z-index: 1;
+}
+
+.ieee-week-root .chapter-btn.active .chapter-dot {
+  background: var(--gold-bright);
+  transform: scale(1.25);
+  box-shadow: 0 0 10px rgba(229, 193, 88, 0.85);
+}
+
+/* =========================================================
+   CHRONICLE DETAIL MODAL (#chronicle-modal)
+   ========================================================= */
+
+.ieee-week-root #chronicle-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(20, 2, 13, 0.78);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.32s ease,
+    visibility 0.32s ease;
+}
+
+.ieee-week-root #chronicle-modal.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ieee-week-root .modal-panel {
+  position: relative;
+  width: min(580px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: clamp(1.85rem, 4vw, 2.75rem);
+  background: linear-gradient(
+    160deg,
+    rgba(38, 5, 24, 0.96) 0%,
+    rgba(61, 10, 40, 0.94) 100%
+  );
+  border: 1.5px solid var(--gold);
+  outline: 1px solid rgba(201, 162, 39, 0.45);
+  outline-offset: 6px;
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.75),
+    0 0 40px rgba(201, 162, 39, 0.18);
+  transform: translateY(14px) scale(0.96);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ieee-week-root #chronicle-modal.open .modal-panel {
+  transform: translateY(0) scale(1);
+}
+
+.ieee-week-root .modal-close {
+  position: absolute;
+  top: 0.9rem;
+  right: 1rem;
+  background: transparent;
+  border: 1px solid rgba(201, 162, 39, 0.4);
+  color: var(--gold-bright);
+  width: 32px;
+  height: 32px;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.25s ease,
+    background 0.25s ease;
+}
+
+.ieee-week-root .modal-close:hover,
+.ieee-week-root .modal-close:focus-visible {
+  outline: none;
+  border-color: var(--gold-bright);
+  background: rgba(201, 162, 39, 0.15);
+}
+
+.ieee-week-root .modal-badge {
+  display: inline-block;
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  padding: 0.28rem 0.7rem;
+  background: rgba(26, 92, 58, 0.9);
+  border: 1px solid rgba(201, 162, 39, 0.75);
+  color: var(--cream);
+  margin-bottom: 0.85rem;
+}
+
+.ieee-week-root .modal-title {
+  font-family: var(--font-cinzel), 'Cinzel Decorative', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  color: var(--cream);
+  margin-bottom: 0.35rem;
+}
+
+.ieee-week-root .modal-meta {
+  font-style: italic;
+  color: var(--gold-bright);
+  font-size: 1rem;
+  margin-bottom: 1.15rem;
+}
+
+.ieee-week-root .modal-desc {
+  color: var(--cream-muted);
+  font-size: 1.06rem;
+  line-height: 1.65;
+  margin-bottom: 1.25rem;
+}
+
+.ieee-week-root .modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(201, 162, 39, 0.25);
+  padding-top: 1.2rem;
+}
+
+.ieee-week-root .modal-status {
+  font-style: italic;
+  color: var(--green-luminous);
+  font-size: 0.98rem;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.ieee-week-root .modal-status.show {
+  opacity: 1;
+}
+
+/* =========================================================
+   RESPONSIVE ADJUSTMENTS
+   ========================================================= */
+
+@media (max-width: 900px) {
+  .ieee-week-root .chronicle-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .ieee-week-root .hero {
+    padding: clamp(1.5rem, 4vh, 2.5rem) 1rem clamp(4.5rem, 12vh, 6.5rem);
+  }
+
+  .ieee-week-root .hero-frame {
+    inset: 10px;
+  }
+
+  .ieee-week-root .hero-title {
+    font-size: clamp(2.05rem, 9.5vw, 3.1rem);
+  }
+
+  .ieee-week-root .scroll-cue-wrap {
+    margin-top: 0.85rem;
+  }
+
+  .ieee-week-root .scroll-cue {
+    padding: 0.55rem 1.2rem;
+    min-height: 44px;
+  }
+
+  .ieee-week-root .page-stage {
+    align-items: flex-start;
+    padding: calc(4.1rem + env(safe-area-inset-top, 0px)) 0.85rem calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ieee-week-root #chapter-nav {
+    top: max(10px, env(safe-area-inset-top, 0px));
+    left: 50%;
+    right: auto;
+    max-width: calc(100vw - 16px);
+    transform: translateX(-50%);
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.28rem 0.55rem;
+    background: rgba(38, 5, 24, 0.88);
+    border: 1px solid rgba(201, 162, 39, 0.42);
+    border-radius: 9999px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(10, 1, 7, 0.55);
+  }
+
+  .ieee-week-root .chapter-rail {
+    left: 14px;
+    right: 14px;
+    top: auto;
+    bottom: 2px;
+    width: auto;
+    height: 2px;
+  }
+
+  .ieee-week-root .chapter-rail-fill {
+    width: var(--chapter-progress, 0%);
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold) 0%, var(--gold-bright) 100%);
+  }
+
+  .ieee-week-root .chapter-btn {
+    padding: 0.22rem 0.35rem;
+    min-height: 34px;
+    gap: 0.25rem;
+  }
+
+  .ieee-week-root .chapter-label {
+    display: none;
+  }
+
+  .ieee-week-root .chapter-mobile-label {
+    display: inline-block;
+    font-size: 0.54rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .ieee-week-root .chapter-dot {
+    display: none;
+  }
+
+  .ieee-week-root .about-card {
+    padding: 1.25rem 1rem;
+  }
+
+  .ieee-week-root .chronicle-detail {
+    padding: 1rem 0.95rem 1.05rem;
+  }
+
+  .ieee-week-root .finale-card {
+    padding: 1.75rem 1.15rem;
+  }
+
+  .ieee-week-root .event-card {
+    padding: 1.4rem 1.25rem 1.3rem;
+    min-height: 235px;
+  }
+}
+
+/* =========================================================
+   3D EVENT POSTER FLIP CARD
+   ========================================================= */
+
+.ieee-week-root .poster-flip-scene {
+  perspective: 1100px;
+}
+
+.ieee-week-root .poster-flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.ieee-week-root .poster-flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.ieee-week-root .poster-flip-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.ieee-week-root .poster-flip-face--front {
+  z-index: 2;
+  overflow: hidden;
+  transform: rotateY(0deg);
+}
+
+.ieee-week-root .poster-flip-face--back {
+  transform: rotateY(180deg);
+  overflow-y: auto;
+}
+
+/* =========================================================
+   PREFERS-REDUCED-MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .ieee-week-root .sweep-text,
+  .ieee-week-root .ink-bleed,
+  .ieee-week-root .border-rect,
+  .ieee-week-root .border-rect--inner,
+  .ieee-week-root .corner-ornament,
+  .ieee-week-root .corner-ornament--inner,
+  .ieee-week-root .corner-dot,
+  .ieee-week-root .cloud-blob,
+  .ieee-week-root .hero-title .char,
+  .ieee-week-root .hanko-seal,
+  .ieee-week-root .brush-divider path,
+  .ieee-week-root .brush-divider .brush-center,
+  .ieee-week-root .hero-divider path,
+  .ieee-week-root .hero-divider .brush-center,
+  .ieee-week-root .event-title-underline path,
+  .ieee-week-root .chapter-rail-fill,
+  .ieee-week-root .chapter-dot,
+  .ieee-week-root .chapter-label,
+  .ieee-week-root .chronicle-item,
+  .ieee-week-root .chronicle-spotlight-enter,
+  .ieee-week-root .event-card,
+  .ieee-week-root .poster-flip-card,
+  .ieee-week-root .poster-artwork,
+  .ieee-week-root .modal-panel,
+  .ieee-week-root #chronicle-modal {
+    transition: none !important;
+    animation: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .ieee-week-root .poster-flip-card.is-flipped .poster-flip-face--front {
+    display: none;
+  }
+
+  .ieee-week-root .poster-flip-card:not(.is-flipped) .poster-flip-face--front {
+    display: flex;
+  }
+
+  .ieee-week-root .poster-flip-card:not(.is-flipped) .poster-flip-face--back {
+    display: none;
+  }
+
+  .ieee-week-root .poster-flip-card.is-flipped .poster-flip-face--back {
+    display: flex;
+  }
+
+  .ieee-week-root .poster-flip-face--front,
+  .ieee-week-root .poster-flip-face--back {
+    transform: none !important;
+  }
+
+  .ieee-week-root .scroll-cue-wrap {
+    transform: none !important;
+  }
+
+  .ieee-week-root #chronicle-modal:not(.open) {
+    opacity: 0 !important;
+  }
+}

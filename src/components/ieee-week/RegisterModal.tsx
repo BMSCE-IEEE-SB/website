@@ -303,7 +303,7 @@ export default function RegisterModal({
 
             <div className="grid grid-cols-1 items-center gap-4 border border-[#c9a227]/35 bg-[#260518]/80 p-4 sm:grid-cols-12">
               <div className="flex flex-col items-center justify-center sm:col-span-5">
-                <div className="bg-white p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+                <div className="bg-[#F9EED3] p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
                   <QRCodeSVG
                     id="ieee-week-upi-qr"
                     value={upiLink}

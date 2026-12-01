@@ -49,7 +49,7 @@ export default function ManifestoPage({ isActive, onNextPage }: ManifestoPagePro
             {IEEE_WEEK_MANIFESTO.eyebrow}
           </span>
           <div className="section-heading-row">
-            <h2 className="section-heading sweep-text !text-white">
+            <h2 className="section-heading sweep-text !text-[#F9EED3]">
               {IEEE_WEEK_MANIFESTO.title}
             </h2>
           </div>
@@ -58,8 +58,8 @@ export default function ManifestoPage({ isActive, onNextPage }: ManifestoPagePro
           </div>
         </div>
 
-        {/* Clean White Editorial Surface breaking up dark crimson backgrounds */}
-        <article className="relative border-2 border-[#F6B32B] bg-white p-6 text-[#540228] shadow-[0_24px_60px_rgba(0,0,0,0.48)] outline outline-1 outline-[#905101]/50 -outline-offset-8 sm:p-10">
+        {/* Warm Scroll-Parchment Editorial Surface breaking up dark crimson backgrounds */}
+        <article className="relative border-2 border-[#F6B32B] bg-[#F9EED3] p-6 text-[#540228] shadow-[0_24px_60px_rgba(0,0,0,0.48)] outline outline-1 outline-[#905101]/50 -outline-offset-8 sm:p-10">
           <div className="mx-auto max-w-[660px] space-y-4 text-left sm:text-center">
             {IEEE_WEEK_MANIFESTO.paragraphs.map((paragraph, index) => (
               <p
@@ -81,7 +81,7 @@ export default function ManifestoPage({ isActive, onNextPage }: ManifestoPagePro
               {IEEE_WEEK_MANIFESTO.pillars.map((pillar) => (
                 <span
                   key={pillar}
-                  className="sweep-text border border-[#1C5135]/40 bg-[#1C5135] px-3.5 py-1.5 font-[family-name:var(--font-cinzel)] text-[0.7rem] font-bold tracking-[0.14em] text-white uppercase"
+                  className="sweep-text border border-[#1C5135]/40 bg-[#1C5135] px-3.5 py-1.5 font-[family-name:var(--font-cinzel)] text-[0.7rem] font-bold tracking-[0.14em] text-[#F9EED3] uppercase"
                 >
                   {pillar}
                 </span>

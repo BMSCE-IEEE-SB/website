@@ -10,7 +10,7 @@ export function BannerWaveDivider({
   const strokePrimary =
     variant === 'light-section' ? '#905101' : '#F6B32B';
   const strokeSecondary =
-    variant === 'light-section' ? '#1C5135' : '#FFFFFF';
+    variant === 'light-section' ? '#1C5135' : '#F9EED3';
   const fillAccent =
     variant === 'crimson-to-spruce'
       ? '#1C5135'

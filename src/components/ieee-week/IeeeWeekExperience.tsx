@@ -364,7 +364,7 @@ export default function IeeeWeekExperience() {
   }, [getStageElement, goToPage]);
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#3d0a28] text-[#f5e6c8]">
+    <div className="relative h-dvh w-full overflow-hidden bg-[#540228] bg-gradient-to-b from-[#540228] to-[#470222] text-[#F9EED3]">
       {webglLost && (
         <div
           className="hero-backdrop fixed inset-0 z-0"

@@ -114,7 +114,7 @@ export default function EventDetailModal({
         </button>
 
         <div className="mb-3 flex flex-wrap items-center gap-2.5 pr-10">
-          <span className="modal-badge inline-block border border-[#F6B32B]/75 bg-[#1C5135]/95 px-3 py-1 font-[family-name:var(--font-cinzel)] text-[0.7rem] font-bold tracking-[0.18em] text-white">
+          <span className="modal-badge inline-block border border-[#F6B32B]/75 bg-[#1C5135]/95 px-3 py-1 font-[family-name:var(--font-cinzel)] text-[0.7rem] font-bold tracking-[0.18em] text-[#F9EED3]">
             {event.collaboratingClubs.length > 0
               ? `${event.organisingClub} × ${event.collaboratingClubs.join(' × ')}`
               : event.organisingClub}{' '}

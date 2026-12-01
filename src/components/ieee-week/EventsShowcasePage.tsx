@@ -98,10 +98,10 @@ export default function EventsShowcasePage({
           <span className="section-eyebrow sweep-text !text-[#F6B32B]">
             II · IEEE STUDENT BRANCH
           </span>
-          <h2 className="section-heading sweep-text text-[1.4rem] text-white sm:text-[2.1rem]">
+          <h2 className="section-heading sweep-text text-[1.4rem] text-[#F9EED3] sm:text-[2.1rem]">
             IEEE SB Flagship Events
           </h2>
-          <p className="mx-auto mt-1.5 max-w-xl font-[family-name:var(--font-garamond)] text-base text-white/90 sm:text-lg">
+          <p className="mx-auto mt-1.5 max-w-xl font-[family-name:var(--font-garamond)] text-base text-[#F9EED3]/90 sm:text-lg">
             {IEEE_SB_CLUB?.description} Hover a poster to enlarge or click to
             flip for event details.
           </p>
@@ -142,10 +142,10 @@ export default function EventsShowcasePage({
         <span className="section-eyebrow sweep-text !text-[#F6B32B]">
           III · COLLABORATIONS
         </span>
-        <h2 className="section-heading sweep-text text-[1.4rem] text-white sm:text-[2.1rem]">
+        <h2 className="section-heading sweep-text text-[1.4rem] text-[#F9EED3] sm:text-[2.1rem]">
           Chapter &amp; Club Collaborations
         </h2>
-        <p className="mx-auto mt-1.5 max-w-xl font-[family-name:var(--font-garamond)] text-base text-white/90 sm:text-lg">
+        <p className="mx-auto mt-1.5 max-w-xl font-[family-name:var(--font-garamond)] text-base text-[#F9EED3]/90 sm:text-lg">
           Joint sessions across IEEE chapters and campus partners. Hover a
           poster to enlarge or click to flip for details.
         </p>
@@ -166,7 +166,7 @@ export default function EventsShowcasePage({
             className={`min-h-[38px] shrink-0 border px-3 py-1.5 font-[family-name:var(--font-cinzel)] text-[0.65rem] font-bold tracking-[0.12em] uppercase transition-colors ${
               selectedClubId === 'ALL'
                 ? 'border-[#F6B32B] bg-[#540228] text-[#F6B32B]'
-                : 'border-white/25 bg-[#1C5135]/70 text-white/90 hover:border-[#F6B32B]'
+                : 'border-[#F9EED3]/25 bg-[#1C5135]/70 text-[#F9EED3]/90 hover:border-[#F6B32B]'
             }`}
           >
             All Collaborations
@@ -179,7 +179,7 @@ export default function EventsShowcasePage({
               className={`min-h-[38px] shrink-0 border px-3 py-1.5 font-[family-name:var(--font-cinzel)] text-[0.65rem] font-bold tracking-[0.1em] uppercase transition-colors ${
                 selectedClubId === club.id
                   ? 'border-[#F6B32B] bg-[#540228] text-[#F6B32B]'
-                  : 'border-white/25 bg-[#1C5135]/70 text-white/90 hover:border-[#F6B32B]'
+                  : 'border-[#F9EED3]/25 bg-[#1C5135]/70 text-[#F9EED3]/90 hover:border-[#F6B32B]'
               }`}
             >
               {club.shortName}
@@ -193,7 +193,7 @@ export default function EventsShowcasePage({
           <h3 className="font-[family-name:var(--font-cinzel)] text-base font-bold tracking-[0.06em] text-[#F6B32B] sm:text-lg">
             {activeCollabClub.name}
           </h3>
-          <p className="mt-0.5 font-[family-name:var(--font-garamond)] text-sm text-white/90 sm:text-base">
+          <p className="mt-0.5 font-[family-name:var(--font-garamond)] text-sm text-[#F9EED3]/90 sm:text-base">
             {activeCollabClub.description}
           </p>
         </div>

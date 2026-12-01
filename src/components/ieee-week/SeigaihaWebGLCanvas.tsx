@@ -120,6 +120,9 @@ const SEIGAIHA_VERTEX_SHADER = /* glsl */ `
 const SEIGAIHA_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uProgress;
+  uniform vec2 uMouse;
+  uniform float uHover;
+  uniform float uVelocity;
   varying vec3 vDir;
 
   float seigaihaLayer(vec2 tile) {
@@ -133,7 +136,7 @@ const SEIGAIHA_FRAGMENT_SHADER = /* glsl */ `
     for (int i = 0; i < 4; i++) {
       float d = length((tile - centers[i]) * vec2(2.0, 1.0));
       if (d <= 1.0) {
-        float ring = smoothstep(0.84, 0.96, cos(d * 25.13274));
+        float ring = smoothstep(0.86, 0.96, cos(d * 25.13274));
         float edge = smoothstep(1.0, 0.94, d) * smoothstep(0.05, 0.14, d);
         arcs = ring * edge;
       }
@@ -147,43 +150,45 @@ const SEIGAIHA_FRAGMENT_SHADER = /* glsl */ `
     vec2 uv = vec2(lon * 14.0 + uProgress * 1.8, lat * 14.0 + uTime * 0.015);
     vec2 tile = fract(uv * vec2(1.0, 2.0));
 
-    vec3 maroon = vec3(0.329, 0.008, 0.157);      // #540228 Crimson Violet
-    vec3 maroonDeep = vec3(0.396, 0.016, 0.224);  // #650439 Deep Berry
-    vec3 emerald = vec3(0.110, 0.318, 0.208);     // #1C5135 Dark Spruce
-    vec3 chocolate = vec3(0.565, 0.318, 0.004);   // #905101 Warm Chocolate
-    vec3 velvet = vec3(0.231, 0.004, 0.110);      // #3B011C Deep Velvet
-    vec3 gold = vec3(0.965, 0.702, 0.169);        // #F6B32B
+    vec3 plumBase = vec3(0.329, 0.008, 0.157);    // #540228 Deep Wine-Crimson Plum
+    vec3 warmCrimson = vec3(0.369, 0.024, 0.161); // #5e0629 Warm Crimson
+    vec3 rubyMid = vec3(0.388, 0.020, 0.188);     // #630530 Rich Ruby-Burgundy
+    vec3 plumDeep = vec3(0.294, 0.008, 0.141);    // #4b0224 Deep Plum-Burgundy
+    vec3 plumDark = vec3(0.263, 0.008, 0.125);    // #430220 Deep Wine-Plum
+    vec3 arcRose = vec3(0.478, 0.106, 0.278);     // #7a1b47 Rose-Burgundy Arc
+    vec3 arcMagenta = vec3(0.541, 0.133, 0.322);  // #8a2252 Rose-Magenta Arc
+    vec3 gold = vec3(0.965, 0.702, 0.169);        // #F6B32B Sunflower Gold
 
-    // Subtle per-page colour mood across 0.0 -> 0.25 -> 0.50 -> 0.75 -> 1.0
-    vec3 moodHero = maroon;
-    vec3 moodManifesto = maroonDeep;
-    vec3 moodIeeeSb = mix(maroon, emerald, 0.72);
-    vec3 moodCollabs = mix(maroon, chocolate, 0.56);
-    vec3 moodFinale = velvet;
-
+    // Harmonious deep crimson / ruby-burgundy / wine-plum mood across 0.0 -> 0.5 -> 1.0
     float p = clamp(uProgress, 0.0, 1.0);
-    vec3 pageTint = moodHero;
-    pageTint = mix(pageTint, moodManifesto, smoothstep(0.0, 0.25, p));
-    pageTint = mix(pageTint, moodIeeeSb, smoothstep(0.25, 0.50, p));
-    pageTint = mix(pageTint, moodCollabs, smoothstep(0.50, 0.75, p));
-    pageTint = mix(pageTint, moodFinale, smoothstep(0.75, 1.0, p));
+    vec3 pageTint = plumBase;
+    pageTint = mix(pageTint, warmCrimson, smoothstep(0.0, 0.25, p));
+    pageTint = mix(pageTint, rubyMid, smoothstep(0.25, 0.50, p));
+    pageTint = mix(pageTint, plumDeep, smoothstep(0.50, 0.75, p));
+    pageTint = mix(pageTint, plumDark, smoothstep(0.75, 1.0, p));
 
     float mist = sin(lon * 2.0 + uTime * 0.12) * cos(lat * 3.0 - uProgress * 2.5);
-    float emeraldMask = smoothstep(-0.2, 0.85, mist) * 0.36;
+    float plumMistMask = smoothstep(-0.25, 0.85, mist) * 0.22;
 
-    vec3 baseLow = pageTint * 0.84;
-    vec3 baseHigh = mix(pageTint, maroon, 0.24);
-    vec3 col = mix(baseLow, baseHigh, smoothstep(-0.6, 0.6, vDir.y));
-    col = mix(col, emerald, emeraldMask);
+    vec3 baseLow = mix(pageTint, plumDark, 0.32);
+    vec3 baseHigh = mix(pageTint, rubyMid, 0.22);
+    vec3 col = mix(baseLow, baseHigh, smoothstep(-0.65, 0.65, vDir.y));
+    col = mix(col, warmCrimson, plumMistMask);
 
     float rings = seigaihaLayer(tile);
-    col += gold * rings * 0.09;
+    vec3 arcCol = mix(arcRose, arcMagenta, 0.45 + 0.35 * sin(lat * 2.5 + uTime * 0.14));
+    col = mix(col, arcCol, rings * 0.62);
 
-    float horizonGlow = exp(-abs(vDir.y) * 3.2) * 0.16;
-    col += emerald * horizonGlow;
+    // Delicate gold/warm rim highlight only on hover or transition wave motion
+    float hoverProx = exp(-length(vec2(lon * 0.6, lat) - uMouse * vec2(0.8, 0.45)) * 2.6);
+    float motionRim = clamp(hoverProx * uHover * 0.65 + uVelocity * 0.75, 0.0, 1.0);
+    col += gold * rings * motionRim * 0.22;
 
-    float vignette = smoothstep(1.15, 0.25, abs(vDir.y));
-    col *= mix(0.68, 1.0, vignette);
+    float horizonGlow = exp(-abs(vDir.y) * 3.2) * 0.10;
+    col += arcRose * horizonGlow;
+
+    float vignette = smoothstep(1.18, 0.25, abs(vDir.y));
+    col *= mix(0.76, 1.0, vignette);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -264,6 +269,9 @@ export const SeigaihaWebGLCanvas = forwardRef<
     const seigaihaUniforms = {
       uTime: { value: 0 },
       uProgress: { value: 0 },
+      uMouse: { value: new THREE.Vector2(0, 0) },
+      uHover: { value: 0 },
+      uVelocity: { value: 0 },
     };
 
     const seigaihaMat = new THREE.ShaderMaterial({
@@ -464,11 +472,11 @@ export const SeigaihaWebGLCanvas = forwardRef<
     let smoothVelocity = 0;
 
     const moodColors = [
-      new THREE.Color(0x540228), // Hero: Crimson Violet
-      new THREE.Color(0x650439), // Manifesto: Deep Berry
-      new THREE.Color(0x540228).lerp(new THREE.Color(0x1c5135), 0.72), // IEEE SB: Dark Spruce mood
-      new THREE.Color(0x540228).lerp(new THREE.Color(0x905101), 0.56), // Collabs: Warm Chocolate-Crimson
-      new THREE.Color(0x3b011c), // Finale: Deep Velvet
+      new THREE.Color(0x540228), // 0.00 Gate: Deep Wine-Crimson Plum
+      new THREE.Color(0x5e0629), // 0.25 Transition: Warm Crimson
+      new THREE.Color(0x630530), // 0.50 Manifesto: Rich Ruby-Burgundy
+      new THREE.Color(0x4b0224), // 0.75 Transition: Deep Plum-Burgundy
+      new THREE.Color(0x430220), // 1.00 Coming Soon: Deep Wine-Plum
     ];
     const activeMoodColor = new THREE.Color(0x540228);
 
@@ -516,6 +524,13 @@ export const SeigaihaWebGLCanvas = forwardRef<
       skySphere.position.copy(camera.position);
       seigaihaUniforms.uTime.value = isReduced ? 0 : timeSec * 0.65;
       seigaihaUniforms.uProgress.value = smoothProgress;
+      seigaihaUniforms.uMouse.value.set(smoothMouseX, smoothMouseY);
+      const mouseMag = Math.hypot(smoothMouseX, smoothMouseY);
+      seigaihaUniforms.uHover.value =
+        isReduced || mouseMag < 0.002 ? 0 : Math.min(1, mouseMag * 1.15);
+      seigaihaUniforms.uVelocity.value = isReduced
+        ? 0
+        : clamp(smoothVelocity, 0, 1);
 
       // Sync fog & scene background subtly to current page mood
       const scaledMood = clamp(smoothProgress, 0, 1) * 4;

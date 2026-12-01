@@ -48,7 +48,7 @@ export const metadata: Metadata = {
 export default function IeeeWeekLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`${cinzel.variable} ${garamond.variable} ${hamston.variable} ${coinage.variable} ${playfair.variable} ieee-week-root relative min-h-dvh overflow-hidden bg-[#540228] text-white`}
+      className={`${cinzel.variable} ${garamond.variable} ${hamston.variable} ${coinage.variable} ${playfair.variable} ieee-week-root relative min-h-dvh overflow-hidden bg-[#540228] bg-gradient-to-b from-[#540228] to-[#470222] text-[#F9EED3]`}
     >
       {/* SVG Turbulence Filter for Organic Wet-Ink Edges on Hanko Stamps & Brush Dividers */}
       <svg

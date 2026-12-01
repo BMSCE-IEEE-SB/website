@@ -144,14 +144,14 @@ export function ChronicleMenu({
             aria-modal="true"
             aria-label="IEEE Week navigation"
             data-inner-scroll="true"
-            className="flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l-2 border-[#F6B32B] bg-[#540228] text-white shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
+            className="flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l-2 border-[#F6B32B] bg-[#540228] text-[#F9EED3] shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#F6B32B]/35 bg-[#540228]/95 px-5 py-4 backdrop-blur-md">
               <div>
                 <p className="font-[family-name:var(--font-cinzel)] text-[0.65rem] font-bold tracking-[0.22em] text-[#F6B32B] uppercase">
                   {IEEE_WEEK_META.title}
                 </p>
-                <p className="font-[family-name:var(--font-garamond)] text-sm text-white/80">
+                <p className="font-[family-name:var(--font-garamond)] text-sm text-[#F9EED3]/80">
                   {IEEE_WEEK_META.theme}
                 </p>
               </div>
@@ -200,8 +200,8 @@ export function ChronicleMenu({
                         aria-current={isCurrent ? 'step' : undefined}
                         className={`flex min-h-[44px] w-full items-center justify-between border px-3.5 py-2 text-left transition-colors motion-reduce:transition-none ${
                           isCurrent
-                            ? 'border-[#F6B32B] bg-[#1C5135] text-white'
-                            : 'border-[#F6B32B]/35 bg-[#3d0a28]/80 text-white/90 hover:border-[#F6B32B] hover:bg-[#6b0634]/70'
+                            ? 'border-[#F6B32B] bg-[#1C5135] text-[#F9EED3]'
+                            : 'border-[#F6B32B]/35 bg-[#3d0a28]/80 text-[#F9EED3]/90 hover:border-[#F6B32B] hover:bg-[#6b0634]/70'
                         }`}
                       >
                         <span className="font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.14em] uppercase">
@@ -224,7 +224,7 @@ export function ChronicleMenu({
                   >
                     All IEEE Week Events
                   </h2>
-                  <span className="font-[family-name:var(--font-cinzel)] text-[0.62rem] tracking-[0.14em] text-white/70">
+                  <span className="font-[family-name:var(--font-cinzel)] text-[0.62rem] tracking-[0.14em] text-[#F9EED3]/70">
                     {IEEE_WEEK_EVENTS.length} SESSIONS
                   </span>
                 </div>
@@ -244,14 +244,14 @@ export function ChronicleMenu({
                               className="group block border border-[#F6B32B]/25 bg-[#3d0a28]/70 px-3 py-2.5 transition-colors hover:border-[#F6B32B] hover:bg-[#1C5135]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F6B32B] motion-reduce:transition-none"
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <span className="font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.06em] text-white group-hover:text-[#F6B32B]">
+                                <span className="font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.06em] text-[#F9EED3] group-hover:text-[#F6B32B]">
                                   {event.title}
                                 </span>
                                 <span className="shrink-0 font-[family-name:var(--font-cinzel)] text-[0.62rem] tracking-[0.1em] text-[#F6B32B]">
                                   &rarr;
                                 </span>
                               </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.75rem] text-white/75">
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.75rem] text-[#F9EED3]/75">
                                 <span className="font-semibold text-[#F6B32B]/95">
                                   {getClubLabel(event)}
                                 </span>

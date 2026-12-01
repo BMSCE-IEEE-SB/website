@@ -15,7 +15,7 @@ export default function ComingSoonPage({
   return (
     <div className={`page-stage-inner ${isActive ? 'visible' : ''}`}>
       <div className={`pavilion-finale ${isActive ? 'visible' : ''}`}>
-        <article className="finale-card border border-[#F6B32B]/70 !bg-[#540228]/95">
+        <article className="finale-card border border-[#F6B32B]/70">
           <svg className="border-svg" preserveAspectRatio="none" aria-hidden="true">
             <rect
               x="2"
@@ -62,12 +62,12 @@ export default function ComingSoonPage({
             II · {IEEE_WEEK_META.theme}
           </span>
 
-          <h2 className="finale-title sweep-text mt-3 !font-[family-name:var(--font-cinzel)] !text-[clamp(1.6rem,3.6vw,2.5rem)] !font-bold !tracking-[0.2em] !text-white uppercase [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'dlig'_0,'kern'_0]">
+          <h2 className="finale-title sweep-text mt-3 !font-[family-name:var(--font-cinzel)] !text-[clamp(1.6rem,3.6vw,2.5rem)] !font-bold !tracking-[0.2em] !text-[#F9EED3] uppercase [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'dlig'_0,'kern'_0]">
             Coming Soon
           </h2>
 
           <div className="mt-2 mb-4 flex justify-center">
-            <span className="sweep-text inline-block border border-[#F6B32B]/60 bg-[#1C5135] px-4 py-1 font-[family-name:var(--font-cinzel)] text-[0.72rem] font-bold tracking-[0.18em] text-white uppercase [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'dlig'_0,'kern'_0]">
+            <span className="sweep-text inline-block border border-[#F6B32B]/60 bg-[#1C5135] px-4 py-1 font-[family-name:var(--font-cinzel)] text-[0.72rem] font-bold tracking-[0.18em] text-[#F9EED3] uppercase [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'dlig'_0,'kern'_0]">
               Stay Tuned
             </span>
           </div>
@@ -76,7 +76,7 @@ export default function ComingSoonPage({
             <BannerWaveDivider variant="gold-accent" />
           </div>
 
-          <p className="finale-closing sweep-text !text-white/90">
+          <p className="finale-closing sweep-text !text-[#F9EED3]/90">
             The full IEEE Week 2026 event schedule and club collaborations are
             being unveiled soon. Stay tuned for announcements and registration
             updates.
@@ -86,7 +86,7 @@ export default function ComingSoonPage({
             <button
               type="button"
               onClick={onReturnToGate}
-              className="btn-ghost min-h-[44px] border-[#F6B32B]/70 text-white hover:border-[#F6B32B] hover:text-[#F6B32B]"
+              className="btn-ghost min-h-[44px] border-[#F6B32B]/70 text-[#F9EED3] hover:border-[#F6B32B] hover:text-[#F6B32B]"
             >
               Return to Gate
             </button>

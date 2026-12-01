@@ -115,7 +115,7 @@ export default function EventPageClient({ event }: { event: IeeeWeekEvent }) {
   };
 
   return (
-    <main className="min-h-dvh bg-[linear-gradient(165deg,#540228_0%,#650439_50%,#1C5135_100%)] px-4 py-8 text-white sm:px-8 sm:py-12">
+    <main className="min-h-dvh bg-[linear-gradient(165deg,#540228_0%,#470222_50%,#113D27_100%)] px-4 py-8 text-[#F9EED3] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -126,15 +126,15 @@ export default function EventPageClient({ event }: { event: IeeeWeekEvent }) {
             Back to IEEE Week
           </Link>
 
-          <span className="border border-[#F6B32B]/65 bg-[#1C5135] px-3.5 py-1.5 font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.14em] text-white uppercase">
+          <span className="border border-[#F6B32B]/65 bg-[#1C5135] px-3.5 py-1.5 font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.14em] text-[#F9EED3] uppercase">
             {hostLabel} &middot; {event.badge}
           </span>
         </div>
 
         {/* Editorial Event Folio matching Manifesto / IEEE Week theme */}
-        <article className="relative border-2 border-[#F6B32B] bg-white p-6 text-[#540228] shadow-[0_24px_64px_rgba(0,0,0,0.55)] outline outline-1 outline-[#905101]/50 -outline-offset-8 sm:p-10">
+        <article className="relative border-2 border-[#F6B32B] bg-[#F9EED3] p-6 text-[#540228] shadow-[0_24px_64px_rgba(0,0,0,0.55)] outline outline-1 outline-[#905101]/50 -outline-offset-8 sm:p-10">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="border border-[#1C5135] bg-[#1C5135] px-2.5 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.66rem] font-bold tracking-[0.16em] text-white uppercase">
+            <span className="border border-[#1C5135] bg-[#1C5135] px-2.5 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.66rem] font-bold tracking-[0.16em] text-[#F9EED3] uppercase">
               {event.badge}
             </span>
             <span className="font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.14em] text-[#905101] uppercase">
@@ -232,26 +232,26 @@ export default function EventPageClient({ event }: { event: IeeeWeekEvent }) {
           )}
 
           {/* Registration Details & Action Section */}
-          <div className="mt-8 border-2 border-[#F6B32B] bg-[linear-gradient(155deg,#540228_0%,#1C5135_100%)] p-5 text-white sm:p-6">
+          <div className="mt-8 border-2 border-[#F6B32B] bg-[linear-gradient(155deg,#540228_0%,#113D27_100%)] p-5 text-[#F9EED3] sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <p className="font-[family-name:var(--font-cinzel)] text-xs font-bold tracking-[0.18em] text-[#F6B32B] uppercase">
                   Registration &amp; Pass Details
                 </p>
                 {existingRegistration ? (
-                  <div className="mt-1.5 space-y-1 text-sm text-white/95">
+                  <div className="mt-1.5 space-y-1 text-sm text-[#F9EED3]/95">
                     <p className="flex items-center gap-2 font-semibold text-[#F6B32B]">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       Pass Confirmed ({existingRegistration.passCode})
                     </p>
-                    <p className="text-white/85">
+                    <p className="text-[#F9EED3]/85">
                       Participant: {existingRegistration.fullName} (
                       {existingRegistration.usnOrAffiliation}) &middot; UTR:{' '}
                       {existingRegistration.utrReference}
                     </p>
                   </div>
                 ) : (
-                  <p className="mt-1 text-sm text-white/90">
+                  <p className="mt-1 text-sm text-[#F9EED3]/90">
                     Entry Fee: <strong className="text-[#F6B32B]">₹{event.feeInr}</strong>{' '}
                     &middot; Instant UPI QR payment &amp; digital pass code upon
                     submission.

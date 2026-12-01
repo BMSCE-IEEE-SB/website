@@ -87,7 +87,7 @@ export function EventPosterCard({
 
               {/* Top Bar */}
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
-                <span className="border border-[#F6B32B]/70 bg-[#1C5135]/95 px-2.5 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.6rem] font-bold tracking-[0.14em] text-white uppercase">
+                <span className="border border-[#F6B32B]/70 bg-[#1C5135]/95 px-2.5 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.6rem] font-bold tracking-[0.14em] text-[#F9EED3] uppercase">
                   {clubLabel}
                 </span>
                 <span className="font-[family-name:var(--font-cinzel)] text-[0.64rem] font-bold tracking-[0.1em] text-[#F6B32B] uppercase">
@@ -100,10 +100,10 @@ export function EventPosterCard({
                 <span className="inline-block border border-[#540228]/40 bg-[#F6B32B] px-2.5 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.6rem] font-black tracking-[0.18em] text-[#540228] uppercase">
                   {event.badge}
                 </span>
-                <h3 className="mt-2 font-[family-name:var(--font-cinzel)] text-lg font-black leading-tight tracking-[0.04em] text-white drop-shadow sm:text-xl">
+                <h3 className="mt-2 font-[family-name:var(--font-cinzel)] text-lg font-black leading-tight tracking-[0.04em] text-[#F9EED3] drop-shadow sm:text-xl">
                   {event.title}
                 </h3>
-                <p className="mt-1 font-[family-name:var(--font-garamond)] text-sm italic text-white/90 sm:text-base">
+                <p className="mt-1 font-[family-name:var(--font-garamond)] text-sm italic text-[#F9EED3]/90 sm:text-base">
                   {event.track}
                 </p>
               </div>
@@ -113,7 +113,7 @@ export function EventPosterCard({
                 <span className="font-[family-name:var(--font-cinzel)] text-[0.64rem] font-bold tracking-[0.1em] text-[#F6B32B]">
                   {event.venue} &middot; ₹{event.feeInr}
                 </span>
-                <span className="font-[family-name:var(--font-cinzel)] text-[0.58rem] font-semibold tracking-[0.14em] text-white/85 uppercase">
+                <span className="font-[family-name:var(--font-cinzel)] text-[0.58rem] font-semibold tracking-[0.14em] text-[#F9EED3]/85 uppercase">
                   {isRegistered ? 'Pass Saved ✓ · ' : ''}Click to flip &#8635;
                 </span>
               </div>
@@ -123,10 +123,10 @@ export function EventPosterCard({
           {/* Back Face: Event Details */}
           <div
             aria-hidden={!isFlipped}
-            className="poster-flip-face poster-flip-face--back flex flex-col overflow-y-auto border border-[#F6B32B] bg-white p-3.5 text-[#540228] sm:p-4"
+            className="poster-flip-face poster-flip-face--back flex flex-col overflow-y-auto border border-[#F6B32B] bg-[#F9EED3] p-3.5 text-[#540228] sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#905101]/25 pb-1.5">
-              <span className="border border-[#1C5135] bg-[#1C5135] px-2 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.55rem] font-bold tracking-[0.12em] text-white uppercase">
+              <span className="border border-[#1C5135] bg-[#1C5135] px-2 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.55rem] font-bold tracking-[0.12em] text-[#F9EED3] uppercase">
                 {clubLabel}
               </span>
               <span className="font-[family-name:var(--font-cinzel)] text-[0.55rem] font-bold tracking-[0.12em] text-[#905101] uppercase">

@@ -5,12 +5,15 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import gsap from 'gsap';
 import './ieee-week.css';
 import { ChapterNav } from './ChapterNav';
-import ComingSoonPage from './ComingSoonPage';
+import { ChronicleMenu } from './ChronicleMenu';
+import EventsShowcasePage from './EventsShowcasePage';
 import { HeroPortal, type HeroPortalHandle } from './HeroPortal';
+import InvocationPage from './InvocationPage';
 import ManifestoPage from './ManifestoPage';
 import {
   SeigaihaWebGLCanvas,
@@ -18,6 +21,7 @@ import {
 } from './SeigaihaWebGLCanvas';
 import type {
   IeeeWeekChapter,
+  IeeeWeekEventRegistration,
   IeeeWeekSceneState,
 } from '@/data/ieee-week';
 
@@ -25,21 +29,75 @@ type PageIndex = IeeeWeekChapter['index'];
 
 const PAGE_PROGRESS_MAP: Record<PageIndex, number> = {
   0: 0,
-  1: 0.5,
-  2: 1,
+  1: 0.25,
+  2: 0.5,
+  3: 0.75,
+  4: 1,
 };
 
 const clampPageIndex = (value: number): PageIndex => {
   if (value <= 0) return 0;
   if (value === 1) return 1;
-  return 2;
+  if (value === 2) return 2;
+  if (value === 3) return 3;
+  return 4;
 };
+
+const REG_STORAGE_KEY = 'ieee_week_2026_event_regs_v2';
+const REG_EVENT_NAME = 'ieee-week-reg-update';
+const EMPTY_EVENT_IDS: readonly string[] = [];
+
+let cachedRawReg: string | null = null;
+let cachedRegIds: readonly string[] = EMPTY_EVENT_IDS;
+
+function getRegisteredEventIdsSnapshot(): readonly string[] {
+  if (typeof window === 'undefined') return EMPTY_EVENT_IDS;
+  try {
+    const raw = window.localStorage.getItem(REG_STORAGE_KEY);
+    if (raw === cachedRawReg) return cachedRegIds;
+    cachedRawReg = raw;
+    if (!raw) {
+      cachedRegIds = EMPTY_EVENT_IDS;
+      return cachedRegIds;
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    cachedRegIds = Array.isArray(parsed)
+      ? parsed.map((r) => (r as IeeeWeekEventRegistration).eventId)
+      : EMPTY_EVENT_IDS;
+    return cachedRegIds;
+  } catch {
+    cachedRegIds = EMPTY_EVENT_IDS;
+    return EMPTY_EVENT_IDS;
+  }
+}
+
+function getServerRegisteredEventIdsSnapshot(): readonly string[] {
+  return EMPTY_EVENT_IDS;
+}
+
+function subscribeRegisteredEventIds(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => onStoreChange();
+  window.addEventListener('storage', handler);
+  window.addEventListener(REG_EVENT_NAME, handler);
+  return () => {
+    window.removeEventListener('storage', handler);
+    window.removeEventListener(REG_EVENT_NAME, handler);
+  };
+}
 
 export default function IeeeWeekExperience() {
   const [activePage, setActivePage] = useState<PageIndex>(0);
   const [navProgress, setNavProgress] = useState<number>(0);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [webglLost, setWebglLost] = useState<boolean>(false);
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+
+  const registeredEventIds = useSyncExternalStore(
+    subscribeRegisteredEventIds,
+    getRegisteredEventIdsSnapshot,
+    getServerRegisteredEventIdsSnapshot
+  );
 
   const sceneStateRef = useRef<IeeeWeekSceneState>({
     portalProgress: 0,
@@ -52,7 +110,9 @@ export default function IeeeWeekExperience() {
   const webglRef = useRef<SeigaihaWebGLHandle>(null);
   const heroPortalRef = useRef<HeroPortalHandle>(null);
   const manifestoRef = useRef<HTMLElement>(null);
-  const comingSoonRef = useRef<HTMLElement>(null);
+  const ieeeSbRef = useRef<HTMLElement>(null);
+  const collaborationsRef = useRef<HTMLElement>(null);
+  const invocationRef = useRef<HTMLElement>(null);
 
   const activePageRef = useRef<PageIndex>(0);
   const modalOpenRef = useRef<boolean>(false);
@@ -80,15 +140,32 @@ export default function IeeeWeekExperience() {
     return () => mq.removeEventListener('change', apply);
   }, []);
 
+  const openMenu = useCallback(() => {
+    modalOpenRef.current = true;
+    setMenuOpen(true);
+  }, []);
+
+  const closeMenu = useCallback(() => {
+    modalOpenRef.current = false;
+    setMenuOpen(false);
+  }, []);
+
   const getStageElement = useCallback((page: PageIndex): HTMLElement | null => {
     if (page === 1) return manifestoRef.current;
-    if (page === 2) return comingSoonRef.current;
+    if (page === 2) return ieeeSbRef.current;
+    if (page === 3) return collaborationsRef.current;
+    if (page === 4) return invocationRef.current;
     return null;
   }, []);
 
   // Ensure stages start hidden on mount
   useEffect(() => {
-    const stages = [manifestoRef.current, comingSoonRef.current];
+    const stages = [
+      manifestoRef.current,
+      ieeeSbRef.current,
+      collaborationsRef.current,
+      invocationRef.current,
+    ];
     for (const stage of stages) {
       if (stage) {
         gsap.set(stage, { autoAlpha: 0, y: 24, scale: 0.96 });
@@ -394,13 +471,42 @@ export default function IeeeWeekExperience() {
       </section>
 
       <section
-        ref={comingSoonRef}
-        aria-label="II · Stay Tuned"
+        ref={ieeeSbRef}
+        aria-label="II · IEEE Student Branch Events"
         aria-hidden={activePage !== 2}
         className={`page-stage ${activePage === 2 ? 'is-active visible' : ''}`}
       >
-        <ComingSoonPage
+        <EventsShowcasePage
+          mode="ieee-sb"
           isActive={activePage === 2}
+          registeredEventIds={registeredEventIds}
+          onExploreCollaborations={() => goToPage(3)}
+        />
+      </section>
+
+      <section
+        ref={collaborationsRef}
+        aria-label="III · Society & Club Collaborations"
+        aria-hidden={activePage !== 3}
+        className={`page-stage ${activePage === 3 ? 'is-active visible' : ''}`}
+      >
+        <EventsShowcasePage
+          mode="collaborations"
+          isActive={activePage === 3}
+          registeredEventIds={registeredEventIds}
+        />
+      </section>
+
+      <section
+        ref={invocationRef}
+        aria-label="IV · Invocation"
+        aria-hidden={activePage !== 4}
+        className={`page-stage ${activePage === 4 ? 'is-active visible' : ''}`}
+      >
+        <InvocationPage
+          isActive={activePage === 4}
+          registeredCount={registeredEventIds.length}
+          onBrowseEvents={() => goToPage(2)}
           onReturnToGate={() => goToPage(0)}
         />
       </section>
@@ -414,10 +520,18 @@ export default function IeeeWeekExperience() {
         onExploreEventsClick={() => goToPage(2)}
       />
 
-      {/* Layer 4: Responsive Chapter Navigation */}
+      {/* Layer 4: Responsive Chapter Navigation & 3-Bar Chronicle Menu */}
       <ChapterNav
         activePage={activePage}
         progress={navProgress}
+        onSelectPage={goToPage}
+      />
+
+      <ChronicleMenu
+        activePage={activePage}
+        isOpen={menuOpen}
+        onOpen={openMenu}
+        onClose={closeMenu}
         onSelectPage={goToPage}
       />
     </div>

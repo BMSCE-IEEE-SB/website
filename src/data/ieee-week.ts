@@ -36,7 +36,7 @@ export interface IeeeWeekDaySchedule {
 }
 
 export interface IeeeWeekChapter {
-  index: 0 | 1 | 2;
+  index: 0 | 1 | 2 | 3 | 4;
   id: string;
   shortLabel: string;
   label: string;
@@ -115,9 +115,21 @@ export const IEEE_WEEK_CHAPTERS: IeeeWeekChapter[] = [
   },
   {
     index: 2,
-    id: 'coming-soon',
-    shortLabel: '02 · Stay Tuned',
-    label: 'Coming Soon',
+    id: 'ieee-sb',
+    shortLabel: '02 · IEEE SB',
+    label: 'IEEE SB',
+  },
+  {
+    index: 3,
+    id: 'collaborations',
+    shortLabel: '03 · Collaborations',
+    label: 'Collaborations',
+  },
+  {
+    index: 4,
+    id: 'invocation',
+    shortLabel: '04 · Invocation',
+    label: 'Invocation',
   },
 ];
 

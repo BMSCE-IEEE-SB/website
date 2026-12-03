@@ -21,6 +21,7 @@ const roles = [
   { value: 'treasurer', label: 'Branch Treasurer (Dues & Finance)' },
   { value: 'secretary', label: 'Branch Secretary' },
   { value: 'sac', label: 'SAC (Student Activities Committee)' },
+  { value: 'event-coordinator', label: 'Event Coordinator' },
   { value: 'admin', label: 'Executive Committee Member' },
 ];
 
@@ -125,7 +126,8 @@ export default function AdminTeamPage() {
 
   if (isLoading) return <PageLoader />;
 
-  const isSac = currentRole.toLowerCase() === 'sac';
+  const isRestricted = ['sac', 'event-coordinator'].includes(currentRole.toLowerCase());
+  const roleLabel = currentRole.toLowerCase() === 'sac' ? 'SAC Role Notice:' : 'Event Coordinator Role Notice:';
 
   return (
     <div className="pb-10 max-w-5xl">
@@ -136,11 +138,11 @@ export default function AdminTeamPage() {
         </p>
       </div>
 
-      {isSac && (
+      {isRestricted && (
         <div className="mt-6 rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-start gap-2.5">
           <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
           <p>
-            <strong>SAC Role Notice:</strong> Administrator team access and whitelist management are restricted to executive committee members.
+            <strong>{roleLabel}</strong> Administrator team access and whitelist management are restricted to executive committee members.
           </p>
         </div>
       )}
@@ -164,7 +166,7 @@ export default function AdminTeamPage() {
               type="email"
               icon={Mail}
               required
-              disabled={isSac}
+              disabled={isRestricted}
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder="executive.dept@bmsce.ac.in"
@@ -175,7 +177,7 @@ export default function AdminTeamPage() {
             <Select
               id="new-admin-role"
               value={newRole}
-              disabled={isSac}
+              disabled={isRestricted}
               onChange={(e) => setNewRole(e.target.value)}
             >
               {roles.map((r) => (
@@ -186,7 +188,7 @@ export default function AdminTeamPage() {
             </Select>
           </Field>
 
-          <button type="submit" disabled={isSubmitting || isSac} className="btn btn-dark sm:mb-0.5">
+          <button type="submit" disabled={isSubmitting || isRestricted} className="btn btn-dark sm:mb-0.5">
             {isSubmitting ? <Spinner /> : <Plus className="h-4 w-4" />}
             Authorize Email
           </button>
@@ -228,15 +230,15 @@ export default function AdminTeamPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={isSac || isCurrent || deletingEmail === item.email}
+                      disabled={isRestricted || isCurrent || deletingEmail === item.email}
                       onClick={() => handleRemoveAdmin(item.email)}
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
-                        isSac || isCurrent
+                        isRestricted || isCurrent
                           ? 'opacity-40 cursor-not-allowed text-muted'
                           : 'text-red-600 hover:bg-red-50',
                       )}
-                      title={isSac ? 'SAC role cannot revoke administrators' : isCurrent ? 'You cannot remove your own active account' : 'Revoke admin access'}
+                      title={isRestricted ? 'Your role cannot revoke administrators' : isCurrent ? 'You cannot remove your own active account' : 'Revoke admin access'}
                     >
                       {deletingEmail === item.email ? <Spinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
                       <span>Revoke Access</span>

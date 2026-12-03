@@ -124,6 +124,17 @@ export async function PUT(request: Request) {
     return jsonError('Registration cost must be 0 or greater.');
   }
 
+  const rawIeeeCost = e.ieee_registration_cost;
+  const ieeeRegistrationCost =
+    rawIeeeCost === undefined ||
+    rawIeeeCost === null ||
+    (typeof rawIeeeCost === 'string' && rawIeeeCost.trim() === '')
+      ? registrationCost
+      : Number(rawIeeeCost);
+  if (!Number.isFinite(ieeeRegistrationCost) || ieeeRegistrationCost < 0) {
+    return jsonError('IEEE registration cost must be 0 or greater.');
+  }
+
   const upiId =
     typeof e.upi_id === 'string' && e.upi_id.trim() ? e.upi_id.trim().slice(0, 100) : null;
 
@@ -184,6 +195,7 @@ export async function PUT(request: Request) {
     is_featured: e.is_featured,
     coordinators: finalCoordinators,
     registration_cost: registrationCost,
+    ieee_registration_cost: ieeeRegistrationCost,
     upi_id: upiId,
     team_size_min: teamSizeMin,
     team_size_max: teamSizeMax,

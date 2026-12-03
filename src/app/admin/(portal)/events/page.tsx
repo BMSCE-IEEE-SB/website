@@ -40,6 +40,7 @@ interface AdminEvent {
   is_featured: boolean;
   coordinators?: string[];
   registration_cost?: number;
+  ieee_registration_cost?: number;
   upi_id?: string | null;
   team_size_min?: number;
   team_size_max?: number;
@@ -65,6 +66,8 @@ interface EventRegistration {
   team_size: number;
   team_members: TeamMemberEntry[];
   amount_paid: number;
+  is_ieee_member?: boolean;
+  ieee_member_id?: string | null;
   payment_screenshot_path?: string | null;
   payment_screenshot_url?: string | null;
   created_at: string;
@@ -85,6 +88,7 @@ interface EventFormState {
   is_featured: boolean;
   is_ieee_week: boolean;
   registration_cost: string;
+  ieee_registration_cost: string;
   upi_id: string;
   team_size_min: string;
   team_size_max: string;
@@ -114,6 +118,7 @@ function emptyForm(coordinatorEmail?: string): EventFormState {
     is_featured: false,
     is_ieee_week: true,
     registration_cost: '0',
+    ieee_registration_cost: '0',
     upi_id: '',
     team_size_min: '1',
     team_size_max: '4',
@@ -137,6 +142,7 @@ function formFromEvent(ev: AdminEvent): EventFormState {
     is_featured: Boolean(ev.is_featured),
     is_ieee_week: Boolean(ev.is_ieee_week),
     registration_cost: String(ev.registration_cost ?? 0),
+    ieee_registration_cost: String(ev.ieee_registration_cost ?? ev.registration_cost ?? 0),
     upi_id: ev.upi_id ?? '',
     team_size_min: String(ev.team_size_min ?? 1),
     team_size_max: String(ev.team_size_max ?? 4),
@@ -259,6 +265,10 @@ export default function AdminEventsPage() {
         is_featured: editing.is_featured,
         is_ieee_week: editing.is_ieee_week,
         registration_cost: Number(editing.registration_cost || 0),
+        ieee_registration_cost:
+          editing.ieee_registration_cost.trim() === ''
+            ? Number(editing.registration_cost || 0)
+            : Number(editing.ieee_registration_cost),
         upi_id: editing.upi_id.trim() || null,
         team_size_min: Number(editing.team_size_min || 1),
         team_size_max: Number(editing.team_size_max || 4),
@@ -470,6 +480,7 @@ export default function AdminEventsPage() {
         <div className="mt-6 grid gap-4">
           {filteredEvents.map((ev) => {
             const cost = Number(ev.registration_cost ?? 0);
+            const ieeeCost = Number(ev.ieee_registration_cost ?? cost);
             const minTeam = ev.team_size_min ?? 1;
             const maxTeam = ev.team_size_max ?? 4;
             const coordinators = ev.coordinators ?? [];
@@ -513,7 +524,11 @@ export default function AdminEventsPage() {
                     </span>
                     <span className="inline-flex items-center gap-1 font-medium text-ink-soft">
                       <IndianRupee className="h-3.5 w-3.5" />
-                      {cost > 0 ? `₹${cost}` : 'Free'}
+                      {ieeeCost !== cost
+                        ? `${cost > 0 ? `₹${cost}` : 'Free'} / ${ieeeCost > 0 ? `₹${ieeeCost}` : 'Free'} IEEE`
+                        : cost > 0
+                          ? `₹${cost}`
+                          : 'Free'}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3.5 w-3.5" />
@@ -685,7 +700,7 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
-              <Field label="Registration Cost (INR)" htmlFor="ev-cost" required>
+              <Field label="Non-IEEE Fee (₹)" htmlFor="ev-cost" required>
                 <Input
                   id="ev-cost"
                   type="number"
@@ -697,7 +712,19 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
-              <Field label="UPI ID (for paid events)" htmlFor="ev-upi" optional>
+              <Field label="IEEE Member Fee (₹)" htmlFor="ev-ieee-cost" required>
+                <Input
+                  id="ev-ieee-cost"
+                  type="number"
+                  min={0}
+                  step="1"
+                  required
+                  value={editing.ieee_registration_cost}
+                  onChange={(e) => setEditing({ ...editing, ieee_registration_cost: e.target.value })}
+                />
+              </Field>
+
+              <Field label="UPI ID (for paid events)" htmlFor="ev-upi" optional className="sm:col-span-2">
                 <Input
                   id="ev-upi"
                   value={editing.upi_id}
@@ -883,6 +910,16 @@ export default function AdminEventsPage() {
                           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                             ₹{reg.amount_paid}
                           </span>
+                          {reg.is_ieee_member && (
+                            <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-brand-sky">
+                              IEEE Member
+                            </span>
+                          )}
+                          {reg.ieee_member_id && (
+                            <span className="rounded-md bg-paper px-2 py-0.5 font-mono text-[11px] text-ink-soft">
+                              IEEE ID: {reg.ieee_member_id}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-muted">
                           {reg.usn} · {reg.email} · {reg.phone}

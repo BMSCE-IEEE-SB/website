@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Subdomain routing: week.bmsceieee.com (or ieeeweek.bmsceieee.com) -> /ieee-week
+  // Subdomain routing: week / ieeeweek -> /ieee-week, rweek -> /register-week
   const hostname = host.split(':')[0].toLowerCase();
   if (hostname === 'week.bmsceieee.com' || hostname === 'ieeeweek.bmsceieee.com') {
     if (pathname === '/') {
@@ -31,6 +31,16 @@ export function proxy(request: NextRequest) {
       return NextResponse.rewrite(rewriteUrl);
     }
     if (pathname.startsWith('/ieee-week') || pathname.startsWith('/register-week')) {
+      return NextResponse.next();
+    }
+  }
+  if (hostname === 'rweek.bmsceieee.com') {
+    if (pathname === '/') {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = '/register-week';
+      return NextResponse.rewrite(rewriteUrl);
+    }
+    if (pathname.startsWith('/register-week') || pathname.startsWith('/ieee-week')) {
       return NextResponse.next();
     }
   }

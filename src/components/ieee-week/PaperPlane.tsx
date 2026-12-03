@@ -845,12 +845,6 @@ export function PaperPlane({
               <i />
             </div>
             <h3>{sentTitle}</h3>
-            <p>
-              {to} will read it soon{data.email ? <> and reply to {data.email}</> : null}.
-            </p>
-            <button type="button" className="pp-again" onClick={reset}>
-              Write another
-            </button>
           </div>
         )}
       </div>

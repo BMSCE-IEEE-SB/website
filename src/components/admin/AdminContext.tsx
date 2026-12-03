@@ -32,9 +32,13 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
   const [pricing, setPricing] = useState<Pricing | null>(null);
   const [error, setError] = useState('');
 
-  const reload = useCallback(async () => {
+  const loadDataFor = useCallback(async (role?: string) => {
     try {
-      const [o, p] = await Promise.all([fetchOrders(), loadPricing().catch(() => null)]);
+      const isCoordinator = role?.toLowerCase() === 'event-coordinator';
+      const [o, p] = await Promise.all([
+        isCoordinator ? Promise.resolve([]) : fetchOrders(),
+        loadPricing().catch(() => null),
+      ]);
       setOrders(o);
       setPricing(p);
       setError('');
@@ -42,6 +46,10 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
       setError((err as Error).message);
     }
   }, []);
+
+  const reload = useCallback(async () => {
+    await loadDataFor(admin?.role);
+  }, [admin?.role, loadDataFor]);
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +61,7 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
           router.replace(`/admin/login?next=${encodeURIComponent(pathname ?? '/admin')}`);
           return;
         }
-        await reload();
+        await loadDataFor(a.role);
         if (alive) setAdmin({ id: a.id, email: a.email, role: a.role });
       });
     return () => {

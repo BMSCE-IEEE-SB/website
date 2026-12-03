@@ -24,6 +24,7 @@ export interface RegisterableEvent {
   posterSrc?: string;
   src?: string;
   registration_cost?: number;
+  ieee_registration_cost?: number;
   upi_id?: string;
   team_size_min?: number;
   team_size_max?: number;
@@ -48,9 +49,16 @@ interface NormalizedEvent {
   venue: string;
   image: string;
   registration_cost: number;
+  ieee_registration_cost: number;
   upi_id: string;
   team_size_min: number;
   team_size_max: number;
+}
+
+export interface PaymentConfig {
+  payee_vpa: string;
+  payee_name: string;
+  treasurer_phone: string;
 }
 
 interface RegistrationDrawerProps {
@@ -61,9 +69,15 @@ interface RegistrationDrawerProps {
   events?: Array<RegisterableEvent | Record<string, unknown>>;
   selectedEvent?: RegisterableEvent | null;
   selectedItem?: RegisterableEvent | Record<string, unknown> | null;
+  paymentConfig?: PaymentConfig;
 }
 
 const DEFAULT_UPI_ID = "bmsceieee@okicici";
+const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
+  payee_vpa: "neharamiah2006-1@oksbi",
+  payee_name: "Neha Ramiah",
+  treasurer_phone: "6385525264",
+};
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const MAX_PAYMENT_FILE_BYTES = 5 * 1024 * 1024;
@@ -78,6 +92,14 @@ function normalizeEvent(raw: RegisterableEvent | Record<string, unknown>, idx: n
     rawCost !== null && rawCost !== undefined && rawCost !== "" && Number.isFinite(Number(rawCost))
       ? Math.max(0, Number(rawCost))
       : 150;
+  const rawIeeeCost = item.ieee_registration_cost as unknown;
+  const ieeeCost =
+    rawIeeeCost !== null &&
+    rawIeeeCost !== undefined &&
+    rawIeeeCost !== "" &&
+    Number.isFinite(Number(rawIeeeCost))
+      ? Math.max(0, Number(rawIeeeCost))
+      : cost;
 
   return {
     id: String(item.id || nested?.id || `event-${idx}`),
@@ -87,6 +109,7 @@ function normalizeEvent(raw: RegisterableEvent | Record<string, unknown>, idx: n
     venue: String(item.venue || nested?.venue || ""),
     image: String(item.image || item.src || item.posterSrc || nested?.posterSrc || ""),
     registration_cost: cost,
+    ieee_registration_cost: ieeeCost,
     upi_id: String(item.upi_id || DEFAULT_UPI_ID),
     team_size_min: minTeam,
     team_size_max: maxTeam,
@@ -122,8 +145,15 @@ export default function RegistrationDrawer({
   events,
   selectedEvent,
   selectedItem,
+  paymentConfig,
 }: RegistrationDrawerProps) {
   const isDrawerOpen = Boolean(isOpen ?? open);
+
+  const resolvedPaymentConfig: PaymentConfig = {
+    payee_vpa: paymentConfig?.payee_vpa || DEFAULT_PAYMENT_CONFIG.payee_vpa,
+    payee_name: paymentConfig?.payee_name || DEFAULT_PAYMENT_CONFIG.payee_name,
+    treasurer_phone: paymentConfig?.treasurer_phone || DEFAULT_PAYMENT_CONFIG.treasurer_phone,
+  };
 
   const normalizedEvents = useMemo<NormalizedEvent[]>(() => {
     const source = events ?? [];
@@ -138,9 +168,17 @@ export default function RegistrationDrawer({
   const [email, setEmail] = useState("");
   const [usn, setUsn] = useState("");
   const [phone, setPhone] = useState("");
+  const [isIeeeMember, setIsIeeeMember] = useState(false);
+  const [ieeeMemberId, setIeeeMemberId] = useState("");
   const [teamSize, setTeamSize] = useState("1");
   const [teamMembers, setTeamMembers] = useState<
-    Array<{ name: string; email: string; usn: string }>
+    Array<{
+      name: string;
+      email: string;
+      usn: string;
+      isIeeeMember: boolean;
+      ieeeMemberId: string;
+    }>
   >([]);
   const [paymentFile, setPaymentFile] = useState<File | null>(null);
   const [paymentPreview, setPaymentPreview] = useState<string | null>(null);
@@ -215,7 +253,8 @@ export default function RegistrationDrawer({
     fullName.trim().length > 1 &&
     EMAIL_RE.test(email.trim()) &&
     usn.trim().length >= 3 &&
-    phone.trim().length >= 8;
+    phone.trim().length >= 8 &&
+    (!isIeeeMember || ieeeMemberId.trim().length > 0);
 
   const isTeamValid =
     extraCount === 0 ||
@@ -223,17 +262,25 @@ export default function RegistrationDrawer({
       (m) =>
         m.name.trim().length > 1 &&
         EMAIL_RE.test(m.email.trim()) &&
-        m.usn.trim().length >= 3
+        m.usn.trim().length >= 3 &&
+        (!m.isIeeeMember || m.ieeeMemberId.trim().length > 0)
     );
 
-  const registrationCost = activeEvent?.registration_cost ?? 0;
-  const isPaidEvent = registrationCost > 0;
-  const upiId = activeEvent?.upi_id || DEFAULT_UPI_ID;
+  const hasIeeeMember =
+    (isIeeeMember && ieeeMemberId.trim().length > 0) ||
+    teamMembers
+      .slice(0, extraCount)
+      .some((m) => m.isIeeeMember && m.ieeeMemberId.trim().length > 0);
+  const activeCost = hasIeeeMember
+    ? (activeEvent?.ieee_registration_cost ?? activeEvent?.registration_cost ?? 0)
+    : (activeEvent?.registration_cost ?? 0);
+  const isPaidEvent = activeCost > 0;
+  const upiId = resolvedPaymentConfig.payee_vpa;
   const isStep3Valid = !isPaidEvent || Boolean(paymentFile);
 
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
-    "BMSCE IEEE"
-  )}&am=${registrationCost}&cu=INR&tn=${encodeURIComponent(
+    resolvedPaymentConfig.payee_name
+  )}&am=${activeCost}&cu=INR&tn=${encodeURIComponent(
     activeEvent?.title || "IEEE Week 2026"
   )}`;
 
@@ -246,7 +293,14 @@ export default function RegistrationDrawer({
       setTeamMembers((prev) =>
         Array.from(
           { length: extraCount },
-          (_, i) => prev[i] || { name: "", email: "", usn: "" }
+          (_, i) =>
+            prev[i] || {
+              name: "",
+              email: "",
+              usn: "",
+              isIeeeMember: false,
+              ieeeMemberId: "",
+            }
         )
       );
       setStep(2);
@@ -302,6 +356,8 @@ export default function RegistrationDrawer({
     formData.append("email", email.trim());
     formData.append("usn", usn.trim().toUpperCase());
     formData.append("phone", phone.trim());
+    formData.append("isIeeeMember", String(isIeeeMember));
+    formData.append("ieeeMemberId", isIeeeMember ? ieeeMemberId.trim() : "");
     formData.append("teamSize", String(teamSize));
     formData.append(
       "teamMembers",
@@ -310,6 +366,8 @@ export default function RegistrationDrawer({
           name: m.name.trim(),
           email: m.email.trim(),
           usn: m.usn.trim().toUpperCase(),
+          isIeeeMember: m.isIeeeMember,
+          ieeeMemberId: m.isIeeeMember ? m.ieeeMemberId.trim() : "",
         }))
       )
     );
@@ -354,6 +412,8 @@ export default function RegistrationDrawer({
     setEmail("");
     setUsn("");
     setPhone("");
+    setIsIeeeMember(false);
+    setIeeeMemberId("");
     setTeamSize(String(activeEvent?.team_size_min ?? 1));
     setTeamMembers([]);
   };
@@ -512,7 +572,10 @@ export default function RegistrationDrawer({
                           Math.max(nextEv.team_size_min, currentSize)
                         );
                         setTeamSize(String(clampedSize));
-                        if (nextEv.registration_cost === 0) {
+                        const nextCost = hasIeeeMember
+                          ? nextEv.ieee_registration_cost
+                          : nextEv.registration_cost;
+                        if (nextCost === 0) {
                           setPaymentFile(null);
                           setPaymentPreview(null);
                         }
@@ -585,6 +648,60 @@ export default function RegistrationDrawer({
                     />
                   </div>
                 </div>
+
+                <div>
+                  <label style={LABEL_STYLE}>Are you an IEEE Member?</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                    {[
+                      { label: "No", value: false },
+                      { label: "Yes", value: true },
+                    ].map((opt) => {
+                      const active = isIeeeMember === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            setIsIeeeMember(opt.value);
+                            if (!opt.value) setIeeeMemberId("");
+                          }}
+                          style={{
+                            padding: "10px 12px",
+                            borderRadius: "12px",
+                            border: active
+                              ? "1px solid #f4c44e"
+                              : "1px solid rgba(244, 196, 78, 0.22)",
+                            background: active
+                              ? "rgba(244, 196, 78, 0.18)"
+                              : "rgba(255, 255, 255, 0.04)",
+                            color: active ? "#ffe28a" : "rgba(247, 240, 220, 0.72)",
+                            fontSize: "13px",
+                            fontWeight: active ? 700 : 500,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {isIeeeMember && (
+                  <div>
+                    <label style={LABEL_STYLE}>
+                      IEEE Membership ID <span style={{ color: "#fb7185" }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={ieeeMemberId}
+                      onChange={(e) => setIeeeMemberId(e.target.value)}
+                      placeholder="e.g. 98765432"
+                      style={INPUT_STYLE}
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label style={LABEL_STYLE}>
@@ -707,6 +824,67 @@ export default function RegistrationDrawer({
                         style={INPUT_STYLE}
                       />
                     </div>
+                    <div>
+                      <label style={LABEL_STYLE}>IEEE Member?</label>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                        {[
+                          { label: "No", value: false },
+                          { label: "Yes", value: true },
+                        ].map((opt) => {
+                          const active = member.isIeeeMember === opt.value;
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => {
+                                const next = [...teamMembers];
+                                next[idx] = {
+                                  ...next[idx],
+                                  isIeeeMember: opt.value,
+                                  ieeeMemberId: opt.value ? next[idx].ieeeMemberId : "",
+                                };
+                                setTeamMembers(next);
+                              }}
+                              style={{
+                                padding: "9px 12px",
+                                borderRadius: "10px",
+                                border: active
+                                  ? "1px solid #f4c44e"
+                                  : "1px solid rgba(244, 196, 78, 0.22)",
+                                background: active
+                                  ? "rgba(244, 196, 78, 0.18)"
+                                  : "rgba(255, 255, 255, 0.04)",
+                                color: active ? "#ffe28a" : "rgba(247, 240, 220, 0.72)",
+                                fontSize: "12.5px",
+                                fontWeight: active ? 700 : 500,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {member.isIeeeMember && (
+                      <div>
+                        <label style={LABEL_STYLE}>
+                          IEEE Membership ID <span style={{ color: "#fb7185" }}>*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={member.ieeeMemberId}
+                          onChange={(e) => {
+                            const next = [...teamMembers];
+                            next[idx] = { ...next[idx], ieeeMemberId: e.target.value };
+                            setTeamMembers(next);
+                          }}
+                          placeholder="e.g. 98765432"
+                          style={INPUT_STYLE}
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </motion.div>
@@ -741,6 +919,29 @@ export default function RegistrationDrawer({
                         textAlign: "center",
                       }}
                     >
+                      <span
+                        style={{
+                          marginBottom: "10px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          padding: "4px 10px",
+                          borderRadius: "999px",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          letterSpacing: "0.06em",
+                          textTransform: "uppercase",
+                          background: hasIeeeMember
+                            ? "rgba(52, 211, 153, 0.16)"
+                            : "rgba(244, 196, 78, 0.14)",
+                          border: hasIeeeMember
+                            ? "1px solid rgba(52, 211, 153, 0.4)"
+                            : "1px solid rgba(244, 196, 78, 0.32)",
+                          color: hasIeeeMember ? "#6ee7b7" : "#ffe28a",
+                        }}
+                      >
+                        {hasIeeeMember ? "IEEE Member Rate Applied" : "Non-IEEE Rate"}
+                      </span>
+
                       <div
                         style={{
                           padding: "10px",
@@ -769,10 +970,14 @@ export default function RegistrationDrawer({
                           color: "#f7f0dc",
                         }}
                       >
-                        Scan &amp; Pay ₹{registrationCost} · {activeEvent?.title}
+                        Scan &amp; Pay ₹{activeCost} · {activeEvent?.title}
                       </p>
                       <p style={{ fontSize: "12px", color: "rgba(247, 240, 220, 0.65)", marginTop: "2px" }}>
                         {activeEvent?.chapter}
+                      </p>
+                      <p style={{ fontSize: "12px", color: "rgba(247, 240, 220, 0.78)", marginTop: "6px" }}>
+                        Payee: {resolvedPaymentConfig.payee_name} · Phone: +91{" "}
+                        {resolvedPaymentConfig.treasurer_phone}
                       </p>
 
                       <button
@@ -1023,7 +1228,7 @@ export default function RegistrationDrawer({
                     )}
                     <PaperPlane
                       to={email}
-                      defaultName={fullName}
+                      defaultName="BMSCE IEEE SB"
                       defaultMessage={`Pass confirmed for ${activeEvent?.title} (Team of ${teamSize}). Ref: ${reference ?? "N/A"}`}
                       sentTitle="Your ticket will be sent as an email!"
                       accent="#f4c44e"

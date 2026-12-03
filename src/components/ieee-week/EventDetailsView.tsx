@@ -15,7 +15,10 @@ import {
   Users,
 } from "lucide-react";
 import Dither from "@/components/Dither";
-import RegistrationDrawer, { type RegisterableEvent } from "./RegistrationDrawer";
+import RegistrationDrawer, {
+  type PaymentConfig,
+  type RegisterableEvent,
+} from "./RegistrationDrawer";
 import "./ieee-week.css";
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
@@ -33,6 +36,7 @@ interface DetailedEvent extends RegisterableEvent {
 
 export default function EventDetailsView({ eventId }: { eventId: string }) {
   const [events, setEvents] = useState<DetailedEvent[]>([]);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -45,6 +49,9 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
           const data = await res.json();
           if (!cancelled && Array.isArray(data?.events)) {
             setEvents(data.events);
+          }
+          if (!cancelled && data?.paymentConfig) {
+            setPaymentConfig(data.paymentConfig);
           }
         }
       } catch {
@@ -82,6 +89,14 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
     rawCost !== null && rawCost !== undefined && rawCost !== "" && Number.isFinite(Number(rawCost))
       ? Math.max(0, Number(rawCost))
       : 0;
+  const rawIeeeCost = event?.ieee_registration_cost as unknown;
+  const ieeeCost =
+    rawIeeeCost !== null &&
+    rawIeeeCost !== undefined &&
+    rawIeeeCost !== "" &&
+    Number.isFinite(Number(rawIeeeCost))
+      ? Math.max(0, Number(rawIeeeCost))
+      : cost;
   const minTeam = event?.team_size_min ?? 1;
   const maxTeam = event?.team_size_max ?? 4;
   const teamLabel =
@@ -422,7 +437,11 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                     <IndianRupee size={13} /> Registration Fee
                   </div>
                   <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 700, color: cost === 0 ? "#6ee7b7" : "#ffe28a" }}>
-                    {cost > 0 ? `₹${cost}` : "Free Entry"}
+                    {cost > 0
+                      ? ieeeCost < cost
+                        ? `₹${cost} (₹${ieeeCost} IEEE)`
+                        : `₹${cost}`
+                      : "Free Entry"}
                   </div>
                 </div>
 
@@ -527,6 +546,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
         onClose={() => setDrawerOpen(false)}
         events={events}
         selectedEvent={event}
+        paymentConfig={paymentConfig}
       />
     </div>
   );

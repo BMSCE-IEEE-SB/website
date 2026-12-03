@@ -11,6 +11,8 @@ type TeamMemberInput = {
   name: string;
   email: string;
   usn: string;
+  isIeeeMember: boolean;
+  ieeeMemberId: string;
 };
 
 function readText(form: FormData, key: string): string {
@@ -45,8 +47,11 @@ function parseTeamMembers(raw: string, teamSize: number): TeamMemberInput[] | nu
     const name = typeof record.name === 'string' ? record.name.trim() : '';
     const email = typeof record.email === 'string' ? record.email.trim().toLowerCase() : '';
     const usn = typeof record.usn === 'string' ? record.usn.trim().toUpperCase() : '';
+    const isIeeeMember = Boolean(record.isIeeeMember);
+    const ieeeMemberId = typeof record.ieeeMemberId === 'string' ? record.ieeeMemberId.trim() : '';
     if (name.length < 2 || !EMAIL_RE.test(email) || !usn) return null;
-    members.push({ name, email, usn });
+    if (isIeeeMember && !ieeeMemberId) return null;
+    members.push({ name, email, usn, isIeeeMember, ieeeMemberId });
   }
   return members;
 }
@@ -64,6 +69,8 @@ export async function POST(request: Request) {
   const email = readText(form, 'email').toLowerCase();
   const usn = readText(form, 'usn').toUpperCase();
   const phone = readText(form, 'phone');
+  const isIeeeMember = readText(form, 'isIeeeMember') === 'true';
+  const ieeeMemberId = readText(form, 'ieeeMemberId');
   const teamSizeRaw = readText(form, 'teamSize');
   const teamMembersRaw = readText(form, 'teamMembers');
   const proofEntry = form.get('paymentProof');
@@ -73,6 +80,7 @@ export async function POST(request: Request) {
   if (!EMAIL_RE.test(email)) return jsonError('Please enter a valid email address.');
   if (!usn) return jsonError('Please enter your USN.');
   if (!phone) return jsonError('Please enter your phone number.');
+  if (isIeeeMember && !ieeeMemberId) return jsonError('Please enter your IEEE Membership ID.');
 
   const teamSize = teamSizeRaw ? Number(teamSizeRaw) : 1;
   if (!Number.isInteger(teamSize) || teamSize < 1) {
@@ -82,7 +90,7 @@ export async function POST(request: Request) {
   const client = getAdminServiceClient();
   const { data: event, error: eventError } = await client
     .from('events')
-    .select('id, title, registration_cost, team_size_min, team_size_max')
+    .select('id, title, registration_cost, ieee_registration_cost, team_size_min, team_size_max')
     .eq('id', eventId)
     .maybeSingle();
 
@@ -104,10 +112,16 @@ export async function POST(request: Request) {
 
   const teamMembers = parseTeamMembers(teamMembersRaw, teamSize);
   if (!teamMembers) {
-    return jsonError('Please provide valid name, email, and USN for every additional team member.');
+    return jsonError('Please provide valid name, email, USN, and IEEE Membership ID (if applicable) for every additional team member.');
   }
 
-  const registrationCost = Number(event.registration_cost ?? 0);
+  const firstIeeeTeammate = teamMembers.find((m) => m.isIeeeMember && m.ieeeMemberId);
+  const teamQualifiesIeee = (isIeeeMember && Boolean(ieeeMemberId)) || Boolean(firstIeeeTeammate);
+  const resolvedIeeeMemberId = ieeeMemberId || firstIeeeTeammate?.ieeeMemberId || null;
+
+  const nonIeeeCost = Number(event.registration_cost ?? 0);
+  const ieeeCost = Number(event.ieee_registration_cost ?? nonIeeeCost);
+  const registrationCost = teamQualifiesIeee ? ieeeCost : nonIeeeCost;
   const hasProofFile = proofEntry instanceof File && proofEntry.size > 0;
 
   if (registrationCost > 0 && !hasProofFile) {
@@ -151,6 +165,8 @@ export async function POST(request: Request) {
       phone,
       team_size: teamSize,
       team_members: teamMembers,
+      is_ieee_member: teamQualifiesIeee,
+      ieee_member_id: resolvedIeeeMemberId,
       amount_paid: registrationCost,
       payment_screenshot_path: paymentScreenshotPath,
     })

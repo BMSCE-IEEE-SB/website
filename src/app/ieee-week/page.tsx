@@ -5,7 +5,10 @@ import { createPortal } from "react-dom";
 import Script from "next/script";
 import FlexCarousel from "../../components/ieee-week/FlexCarousel";
 import Dither from "../../components/Dither";
-import RegistrationDrawer, { type RegisterableEvent } from "../../components/ieee-week/RegistrationDrawer";
+import RegistrationDrawer, {
+  type PaymentConfig,
+  type RegisterableEvent,
+} from "../../components/ieee-week/RegistrationDrawer";
 import { V6_BODY_HTML } from "./v6Markup";
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
@@ -17,6 +20,7 @@ export default function HomePage() {
   const [v3Active, setV3Active] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
   const [events, setEvents] = useState<RegisterableEvent[]>([]);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | undefined>(undefined);
   const [selectedEvent, setSelectedEvent] = useState<RegisterableEvent | null>(null);
 
   useEffect(() => {
@@ -26,6 +30,9 @@ export default function HomePage() {
       .then((data) => {
         if (!cancelled && Array.isArray(data?.events)) {
           setEvents(data.events);
+        }
+        if (!cancelled && data?.paymentConfig) {
+          setPaymentConfig(data.paymentConfig);
         }
       })
       .catch(() => {});
@@ -273,6 +280,7 @@ export default function HomePage() {
         onClose={() => setRegOpen(false)}
         events={events}
         selectedEvent={selectedEvent}
+        paymentConfig={paymentConfig}
       />
       <Script src="/v6-gradient-waves-morph.js" strategy="afterInteractive" />
     </>

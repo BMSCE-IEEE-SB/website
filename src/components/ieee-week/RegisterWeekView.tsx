@@ -2,10 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Sparkles } from "lucide-react";
 import MagicBento, { type MagicBentoItem } from "@/components/reactbits/MagicBento";
 import Dither from "@/components/Dither";
-import RegistrationDrawer, { type RegisterableEvent } from "./RegistrationDrawer";
+import RegistrationDrawer, {
+  type PaymentConfig,
+  type RegisterableEvent,
+} from "./RegistrationDrawer";
 import "./ieee-week.css";
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
@@ -34,6 +38,9 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     posterSrc: raw.posterSrc ? String(raw.posterSrc) : undefined,
     tagline: raw.tagline ? String(raw.tagline) : raw.description ? String(raw.description) : undefined,
     registration_cost: parseRegistrationCost(raw.registration_cost),
+    ieee_registration_cost: parseRegistrationCost(
+      raw.ieee_registration_cost ?? raw.registration_cost
+    ),
     upi_id: raw.upi_id ? String(raw.upi_id) : "bmsceieee@okicici",
     team_size_min: Math.max(1, Number(raw.team_size_min ?? 1) || 1),
     team_size_max: Math.max(1, Number(raw.team_size_max ?? 4) || 4),
@@ -49,13 +56,14 @@ function orderWithHackerTownFirst(list: RegisterableEvent[]): RegisterableEvent[
 }
 
 export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProps) {
+  const router = useRouter();
   const [events, setEvents] = useState<RegisterableEvent[]>(() =>
     initialEvents && initialEvents.length > 0 ? orderWithHackerTownFirst(initialEvents) : []
   );
   const [loading, setLoading] = useState(!initialEvents || initialEvents.length === 0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<RegisterableEvent | null>(null);
-  const [detailsEvent, setDetailsEvent] = useState<RegisterableEvent | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | undefined>(undefined);
   const [columns, setColumns] = useState(3);
 
   // Responsive column count for MagicBento
@@ -85,6 +93,9 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
             .map((item: Record<string, unknown>, idx: number) => mapApiEvent(item, idx))
             .filter((ev: RegisterableEvent) => Boolean((ev.image || ev.posterSrc || "").trim()));
           setEvents(orderWithHackerTownFirst(mapped));
+          if (data?.paymentConfig) {
+            setPaymentConfig(data.paymentConfig);
+          }
         }
       } catch {
         // leave empty on error
@@ -205,7 +216,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   }}
                   style={{
                     maxWidth: "100%",
-                    maxHeight: "105px",
+                    maxHeight: columns === 1 ? "95px" : "76px",
                     width: "auto",
                     height: "auto",
                     objectFit: "contain",
@@ -306,12 +317,9 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   <span aria-hidden="true">&rarr;</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDetailsEvent(ev);
-                  }}
+                <Link
+                  href={`/register-week/${encodeURIComponent(ev.id)}`}
+                  onClick={(e) => e.stopPropagation()}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -325,11 +333,11 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                     fontWeight: 700,
                     letterSpacing: "0.06em",
                     textTransform: "uppercase",
-                    cursor: "pointer",
+                    textDecoration: "none",
                   }}
                 >
                   Details
-                </button>
+                </Link>
               </div>
             </div>
           </div>
@@ -399,9 +407,9 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
         style={{
           position: "relative",
           zIndex: 5,
-          maxWidth: "1200px",
+          maxWidth: columns === 1 ? "100%" : "960px",
           margin: "0 auto",
-          padding: "44px 28px 80px",
+          padding: columns === 1 ? "32px 18px 64px" : "44px 48px 80px",
         }}
       >
         <div style={{ marginBottom: "20px" }}>
@@ -499,7 +507,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
           <MagicBento
             items={bentoItems}
             columns={columns}
-            rowHeight={320}
+            rowHeight={columns === 1 ? 300 : 260}
             gap={16}
             radius={20}
             theme="dark"
@@ -517,7 +525,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
             onItemClick={(_item, idx) => {
               const target = events[idx];
               if (target) {
-                setDetailsEvent(target);
+                router.push(`/register-week/${encodeURIComponent(target.id)}`);
               }
             }}
             style={
@@ -535,211 +543,12 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
         )}
       </main>
 
-      {detailsEvent && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={detailsEvent.title}
-          onClick={() => setDetailsEvent(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 90,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-            background: "rgba(10, 2, 6, 0.78)",
-            backdropFilter: "blur(8px)",
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              position: "relative",
-              width: "100%",
-              maxWidth: "820px",
-              maxHeight: "90svh",
-              overflowY: "auto",
-              borderRadius: "22px",
-              border: "1px solid rgba(244, 196, 78, 0.36)",
-              background:
-                "radial-gradient(circle at top right, rgba(244, 196, 78, 0.08), transparent 45%), #1c040d",
-              color: "#f7f0dc",
-              padding: "24px",
-              boxShadow: "0 28px 80px rgba(0, 0, 0, 0.75)",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setDetailsEvent(null)}
-              aria-label="Close event details"
-              style={{
-                position: "absolute",
-                top: "16px",
-                right: "16px",
-                width: "34px",
-                height: "34px",
-                borderRadius: "999px",
-                border: "1px solid rgba(244, 196, 78, 0.3)",
-                background: "rgba(28, 4, 13, 0.85)",
-                color: "#f7f0dc",
-                fontSize: "18px",
-                lineHeight: 1,
-                cursor: "pointer",
-              }}
-            >
-              &times;
-            </button>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
-                gap: "22px",
-                alignItems: "start",
-              }}
-            >
-              {(detailsEvent.image || detailsEvent.posterSrc) && (
-                <div
-                  style={{
-                    borderRadius: "16px",
-                    overflow: "hidden",
-                    border: "1px solid rgba(244, 196, 78, 0.25)",
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={detailsEvent.image || detailsEvent.posterSrc}
-                    alt={detailsEvent.title}
-                    style={{ width: "100%", display: "block", objectFit: "cover" }}
-                  />
-                </div>
-              )}
-
-              <div>
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "4px 10px",
-                    borderRadius: "999px",
-                    border: "1px solid rgba(244, 196, 78, 0.35)",
-                    background: "rgba(244, 196, 78, 0.1)",
-                    color: "#ffe28a",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    letterSpacing: "0.08em",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  <Sparkles size={11} />
-                  {detailsEvent.chapter || detailsEvent.track || "IEEE BMSCE"}
-                </span>
-
-                <h2
-                  style={{
-                    margin: "12px 0 0",
-                    fontFamily: 'var(--font-cinzel), "Cinzel", Georgia, serif',
-                    fontSize: "24px",
-                    fontWeight: 700,
-                    lineHeight: 1.2,
-                    color: "#f7f0dc",
-                  }}
-                >
-                  {detailsEvent.title}
-                </h2>
-
-                {detailsEvent.tagline && (
-                  <p
-                    style={{
-                      marginTop: "12px",
-                      fontSize: "14px",
-                      lineHeight: 1.65,
-                      color: "rgba(247, 240, 220, 0.84)",
-                      whiteSpace: "pre-line",
-                    }}
-                  >
-                    {detailsEvent.tagline}
-                  </p>
-                )}
-
-                <div
-                  style={{
-                    marginTop: "16px",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "10px",
-                    fontSize: "13px",
-                    color: "rgba(247, 240, 220, 0.85)",
-                  }}
-                >
-                  {detailsEvent.date && (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                      <Calendar size={13} color="#f4c44e" />
-                      {detailsEvent.date}
-                    </span>
-                  )}
-                  {detailsEvent.venue && (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                      <MapPin size={13} color="#f4c44e" />
-                      {detailsEvent.venue}
-                    </span>
-                  )}
-                </div>
-
-                <div
-                  style={{
-                    marginTop: "14px",
-                    fontSize: "14px",
-                    fontWeight: 700,
-                    color: (detailsEvent.registration_cost ?? 0) === 0 ? "#6ee7b7" : "#f4c44e",
-                  }}
-                >
-                  Fee:{" "}
-                  {(detailsEvent.registration_cost ?? 0) > 0
-                    ? `₹${detailsEvent.registration_cost}`
-                    : "Free Entry"}{" "}
-                  · Team: {detailsEvent.team_size_min ?? 1}–{detailsEvent.team_size_max ?? 4}
-                </div>
-
-                <div style={{ marginTop: "20px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = detailsEvent;
-                      setDetailsEvent(null);
-                      setSelectedEvent(target);
-                      setDrawerOpen(true);
-                    }}
-                    style={{
-                      padding: "10px 22px",
-                      borderRadius: "999px",
-                      border: "none",
-                      background: "linear-gradient(90deg, #f4c44e, #ffe28a)",
-                      color: "#1c040d",
-                      fontSize: "12px",
-                      fontWeight: 800,
-                      letterSpacing: "0.08em",
-                      textTransform: "uppercase",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Register Now &rarr;
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       <RegistrationDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         events={events}
         selectedEvent={selectedEvent}
+        paymentConfig={paymentConfig}
       />
     </div>
   );

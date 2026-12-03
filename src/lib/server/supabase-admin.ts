@@ -18,9 +18,18 @@ export function getAdminServiceClient() {
   return adminClient;
 }
 
-export function canModifyMembership(admin: AdminIdentity | null): boolean {
+export function isEventCoordinator(admin: AdminIdentity | null): boolean {
+  return (admin?.role ?? '').toLowerCase() === 'event-coordinator';
+}
+
+export function isPrivilegedAdmin(admin: AdminIdentity | null): boolean {
   if (!admin) return false;
-  return (admin.role ?? 'admin').toLowerCase() !== 'sac';
+  const role = (admin.role ?? 'admin').toLowerCase();
+  return role !== 'sac' && role !== 'event-coordinator';
+}
+
+export function canModifyMembership(admin: AdminIdentity | null): boolean {
+  return isPrivilegedAdmin(admin);
 }
 
 export async function requireAdmin(request: Request): Promise<AdminIdentity | null> {

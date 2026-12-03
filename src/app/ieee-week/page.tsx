@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import Script from "next/script";
+import FlexCarousel from "../../components/ieee-week/FlexCarousel";
+import Dither from "../../components/Dither";
+import RegistrationDrawer, { type RegisterableEvent } from "../../components/ieee-week/RegistrationDrawer";
+import { V6_BODY_HTML } from "./v6Markup";
+
+const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
+const FlexCarouselView = FlexCarousel as unknown as React.ComponentType<Record<string, unknown>>;
+
+export default function HomePage() {
+  const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
+  const [bgMountNode, setBgMountNode] = useState<HTMLElement | null>(null);
+  const [v3Active, setV3Active] = useState(false);
+  const [regOpen, setRegOpen] = useState(false);
+  const [events, setEvents] = useState<RegisterableEvent[]>([]);
+  const [selectedEvent, setSelectedEvent] = useState<RegisterableEvent | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/events/week", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.events)) {
+          setEvents(data.events);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const carouselItems = useMemo(
+    () =>
+      events
+        .filter((ev) => Boolean(ev.image?.trim()))
+        .map((ev) => ({
+          src: ev.image!.trim(),
+          alt: ev.title,
+          title: ev.title,
+          event: ev,
+        })),
+    [events]
+  );
+
+  useEffect(() => {
+    const bgEl = document.querySelector<HTMLElement>(
+      "#v3-experience .gradient-waves-wrapper"
+    );
+    if (bgEl) {
+      bgEl.innerHTML = "";
+      setBgMountNode(bgEl);
+    }
+
+    const syncV3 = () => {
+      setV3Active(document.body.classList.contains("v3-active"));
+    };
+    syncV3();
+    const observer = new MutationObserver(syncV3);
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    const el = document.getElementById("v6-morph-flex-carousel");
+    if (el) {
+      el.innerHTML = "";
+      el.style.width = "100vw";
+      el.style.height = "clamp(340px, 64vh, 640px)";
+      el.style.margin = "0";
+      el.style.position = "relative";
+      setMountNode(el);
+    }
+
+    const track = document.getElementById("morph-scroll-track");
+    const aboutLayer = document.getElementById("morph-about-layer");
+    const eventsSection = document.getElementById("events-showcase-section");
+    const heroSection = document.getElementById("hero");
+    const canvasWrapper = document.querySelector<HTMLElement>(
+      "#v3-experience .canvas-wrapper"
+    );
+    const heroScrollCue = document.getElementById("hero-scroll-cue");
+    const aboutToEventsBtn = document.getElementById("about-to-events-btn");
+    const toWordmarkBtn = document.getElementById("morph-to-wordmark-btn");
+
+    if (aboutLayer) {
+      aboutLayer.style.transition = "none";
+      aboutLayer.style.willChange = "opacity, transform";
+    }
+    if (heroSection) {
+      heroSection.style.transition = "none";
+      heroSection.style.willChange = "opacity, transform";
+    }
+    if (canvasWrapper) {
+      canvasWrapper.style.transition = "none";
+      canvasWrapper.style.willChange = "opacity, transform";
+    }
+
+    const smoothstep = (edge0: number, edge1: number, x: number) => {
+      const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    let targetProgress = 0;
+    let smoothProgress = 0;
+    let rafId = 0;
+    let lastInteractive: boolean | null = null;
+    let lastTime = performance.now();
+
+    const applyProgress = (p: number) => {
+      const heroOut = smoothstep(0.06, 0.52, p);
+      const heroOpacity = 1 - heroOut;
+      const heroScale = 1 - heroOut * 0.04;
+      const heroY = -heroOut * 24;
+
+      const aboutIn = smoothstep(0.28, 0.78, p);
+      const aboutY = (1 - aboutIn) * 28;
+      const interactive = aboutIn > 0.5;
+
+      if (aboutLayer) {
+        aboutLayer.style.opacity = aboutIn.toFixed(4);
+        aboutLayer.style.transform = `translate3d(0, ${aboutY.toFixed(2)}px, 0)`;
+        if (interactive !== lastInteractive) {
+          aboutLayer.style.pointerEvents = interactive ? "auto" : "none";
+          aboutLayer.setAttribute("aria-hidden", interactive ? "false" : "true");
+          lastInteractive = interactive;
+        }
+      }
+
+      if (heroSection) {
+        heroSection.style.opacity = heroOpacity.toFixed(4);
+        heroSection.style.transform = `translate3d(0, ${heroY.toFixed(2)}px, 0) scale(${heroScale.toFixed(4)})`;
+      }
+      if (canvasWrapper) {
+        canvasWrapper.style.opacity = heroOpacity.toFixed(4);
+        canvasWrapper.style.transform = `translate3d(0, ${heroY.toFixed(2)}px, 0) scale(${heroScale.toFixed(4)})`;
+      }
+
+      const setHeroVisible = (window as unknown as { __setV3HeroVisible?: (v: boolean) => void }).__setV3HeroVisible;
+      if (typeof setHeroVisible === "function") {
+        setHeroVisible(heroOpacity > 0.01);
+      }
+    };
+
+    const tickScroll = (now: number) => {
+      const dt = Math.min((now - lastTime) * 0.001, 0.05);
+      lastTime = now;
+      const alpha = 1 - Math.exp(-14 * dt);
+      const diff = targetProgress - smoothProgress;
+
+      if (Math.abs(diff) < 0.0005) {
+        smoothProgress = targetProgress;
+        applyProgress(smoothProgress);
+        rafId = 0;
+        return;
+      }
+
+      smoothProgress += diff * alpha;
+      applyProgress(smoothProgress);
+      rafId = requestAnimationFrame(tickScroll);
+    };
+
+    const syncTarget = (immediate = false) => {
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
+      targetProgress = Math.min(1, Math.max(0, -rect.top / maxScroll));
+
+      if (immediate) {
+        smoothProgress = targetProgress;
+        applyProgress(smoothProgress);
+        return;
+      }
+
+      if (!rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tickScroll);
+      }
+    };
+
+    const onScroll = () => syncTarget(false);
+    const onResize = () => syncTarget(true);
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    syncTarget(true);
+
+    const onScrollCue = () => {
+      if (!track) return;
+      const targetY =
+        track.offsetTop +
+        Math.max(0, track.offsetHeight - window.innerHeight) * 0.88;
+      window.scrollTo({ top: targetY, behavior: "smooth" });
+    };
+
+    const onAboutToEvents = () => {
+      if (!eventsSection) return;
+      window.scrollTo({ top: eventsSection.offsetTop, behavior: "smooth" });
+    };
+
+    const onBackToHero = () => {
+      if (!track) return;
+      window.scrollTo({ top: track.offsetTop, behavior: "smooth" });
+    };
+
+    heroScrollCue?.addEventListener("click", onScrollCue);
+    aboutToEventsBtn?.addEventListener("click", onAboutToEvents);
+    toWordmarkBtn?.addEventListener("click", onBackToHero);
+
+    return () => {
+      observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      heroScrollCue?.removeEventListener("click", onScrollCue);
+      aboutToEventsBtn?.removeEventListener("click", onAboutToEvents);
+      toWordmarkBtn?.removeEventListener("click", onBackToHero);
+    };
+  }, []);
+
+  return (
+    <>
+      <link rel="stylesheet" href="/v6-gradient-waves-morph.css" />
+      <div dangerouslySetInnerHTML={{ __html: V6_BODY_HTML }} />
+      {bgMountNode &&
+        createPortal(
+          <DitherCanvas
+            backgroundColor={[0.10, 0.01, 0.045]}
+            waveColor={[0.078, 0.420, 0.271]}
+            waveSpeed={0.03}
+            disableAnimation={false}
+            enableMouseInteraction={true}
+            mouseRadius={0.06}
+            colorNum={4}
+            pixelSize={1}
+            scale={1.5}
+            dpr={1}
+          />,
+          bgMountNode
+        )}
+      {mountNode &&
+        createPortal(
+          carouselItems.length > 0 ? (
+            <div className="w-full h-full cursor-pointer">
+              <FlexCarouselView
+                items={carouselItems}
+                preset="liquid"
+                intro="rise"
+                cardHeight={0.82}
+                gap={32}
+                maxVisibleCards={4}
+                lensWidth={1.2}
+                reach={0.28}
+                onSelect={(_idx: number, item: { event?: RegisterableEvent }) => {
+                  setSelectedEvent(item?.event ?? null);
+                  setRegOpen(true);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-sm uppercase tracking-widest text-[#f4c44e]/75">
+              Events coming soon
+            </div>
+          ),
+          mountNode
+        )}
+      <RegistrationDrawer
+        isOpen={regOpen}
+        onClose={() => setRegOpen(false)}
+        events={events}
+        selectedEvent={selectedEvent}
+      />
+      <Script src="/v6-gradient-waves-morph.js" strategy="afterInteractive" />
+    </>
+  );
+}

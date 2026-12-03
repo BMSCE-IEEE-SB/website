@@ -1,10 +1,13 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { motion, useScroll, useSpring } from 'motion/react';
 
 export default function ScrollProgress() {
+  const pathname = usePathname();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30, restDelta: 0.001 });
+  if (pathname?.startsWith('/ieee-week') || pathname?.startsWith('/register-week')) return null;
   return (
     <motion.div
       aria-hidden

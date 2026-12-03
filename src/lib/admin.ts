@@ -8,7 +8,8 @@ export type AdminIdentity = { id: string; email: string; role?: string };
 
 export function canModifyMembership(admin?: AdminIdentity | null): boolean {
   if (!admin) return false;
-  return (admin.role ?? 'admin').toLowerCase() !== 'sac';
+  const role = (admin.role ?? 'admin').toLowerCase();
+  return role !== 'sac' && role !== 'event-coordinator';
 }
 
 // ---------------------------------------------------------------------------

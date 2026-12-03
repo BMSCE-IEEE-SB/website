@@ -1,44 +1,230 @@
-import { getAdminServiceClient, jsonError, recordAdminAudit, requireAdmin } from '@/lib/server/supabase-admin';
+import {
+  getAdminServiceClient,
+  isEventCoordinator,
+  jsonError,
+  recordAdminAudit,
+  requireAdmin,
+} from '@/lib/server/supabase-admin';
 import { isSafeLink } from '@/lib/server/input';
 
 export const runtime = 'nodejs';
 const categories = ['workshop', 'hackathon', 'summit', 'talk'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ID_RE = /^[a-z0-9-]+$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidCalendarDate(value: string): boolean {
+  if (!DATE_RE.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function slugifyId(title: string): string {
+  const base = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 68);
+  const suffix = Math.random().toString(36).slice(2, 6);
+  return `${base || 'event'}-${suffix}`.slice(0, 80);
+}
+
+function hasCoordinator(coordinators: unknown, email: string): boolean {
+  if (!Array.isArray(coordinators)) return false;
+  const target = email.toLowerCase();
+  return coordinators.some((c) => typeof c === 'string' && c.toLowerCase() === target);
+}
 
 export async function GET(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  const { data, error } = await getAdminServiceClient().from('events').select('*').order('date', { ascending: false });
+
+  const { data, error } = await getAdminServiceClient()
+    .from('events')
+    .select('*')
+    .order('date', { ascending: false });
   if (error) return jsonError('Events could not be loaded.', 503);
-  return Response.json({ events: data }, { headers: { 'Cache-Control': 'no-store' } });
+
+  const events = isEventCoordinator(admin)
+    ? (data ?? []).filter((ev) => hasCoordinator(ev.coordinators, admin.email))
+    : (data ?? []);
+
+  return Response.json({ events }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PUT(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
+  if ((admin.role ?? '').toLowerCase() === 'sac') {
+    return jsonError('SAC role cannot modify events.', 403);
+  }
+
   const e = await request.json().catch(() => null);
-  const id = typeof e?.id === 'string' ? e.id.trim() : '';
-  const fields = ['title', 'category', 'chapter', 'date', 'time', 'venue', 'image', 'description'];
-  if (!id || id.length > 80 || fields.some((key) => typeof e[key] !== 'string') || !e.title.trim() || !e.venue.trim() ||
-      !categories.includes(e.category) || e.title.length > 160 || e.venue.length > 180 || e.description.length > 5000 ||
-      !isSafeLink(e.image) || (e.registration_url && !isSafeLink(e.registration_url)) || typeof e.is_featured !== 'boolean') return jsonError('Invalid event details.');
+  if (!e || typeof e !== 'object') return jsonError('Invalid event payload.');
+
+  const rawId = typeof e.id === 'string' ? e.id.trim() : '';
+  const title = typeof e.title === 'string' ? e.title.trim() : '';
+  const id = rawId || (title ? slugifyId(title) : '');
+
+  const fields = ['title', 'category', 'chapter', 'date', 'time', 'venue', 'image', 'description'] as const;
+  if (
+    !id ||
+    id.length > 80 ||
+    !ID_RE.test(id) ||
+    fields.some((key) => typeof e[key] !== 'string')
+  ) {
+    return jsonError('Invalid event details.');
+  }
+
+  const chapter = e.chapter.trim();
+  const date = e.date.trim();
+  const time = e.time.trim();
+  const venue = e.venue.trim();
+  const image = e.image.trim();
+  const description = e.description.trim();
+  const hasRegistrationUrl = e.registration_url !== undefined && e.registration_url !== null;
+  if (hasRegistrationUrl && typeof e.registration_url !== 'string') {
+    return jsonError('Invalid event details.');
+  }
+  const registrationUrl = hasRegistrationUrl ? e.registration_url.trim() : '';
+
+  if (
+    !title ||
+    !chapter ||
+    !time ||
+    !venue ||
+    !isValidCalendarDate(date) ||
+    !categories.includes(e.category) ||
+    title.length > 160 ||
+    venue.length > 180 ||
+    description.length > 5000 ||
+    !isSafeLink(image) ||
+    (registrationUrl && !isSafeLink(registrationUrl)) ||
+    typeof e.is_featured !== 'boolean'
+  ) {
+    return jsonError('Invalid event details.');
+  }
+
+  // Validate new IEEE Week & registration fields
+  const rawCoordinators: unknown[] = Array.isArray(e.coordinators) ? e.coordinators : [];
+  const coordinatorSet = new Set<string>();
+  for (const item of rawCoordinators) {
+    if (typeof item !== 'string') return jsonError('Coordinator emails must be strings.');
+    const clean = item.trim().toLowerCase();
+    if (!clean) continue;
+    if (clean.length > 254 || !EMAIL_RE.test(clean)) {
+      return jsonError(`Invalid coordinator email: ${clean}`);
+    }
+    coordinatorSet.add(clean);
+  }
+
+  const registrationCost = e.registration_cost === undefined ? 0 : Number(e.registration_cost);
+  if (!Number.isFinite(registrationCost) || registrationCost < 0) {
+    return jsonError('Registration cost must be 0 or greater.');
+  }
+
+  const upiId =
+    typeof e.upi_id === 'string' && e.upi_id.trim() ? e.upi_id.trim().slice(0, 100) : null;
+
+  const teamSizeMin = e.team_size_min === undefined ? 1 : Number(e.team_size_min);
+  const teamSizeMax = e.team_size_max === undefined ? 4 : Number(e.team_size_max);
+  if (
+    !Number.isInteger(teamSizeMin) ||
+    teamSizeMin < 1 ||
+    teamSizeMin > 10 ||
+    !Number.isInteger(teamSizeMax) ||
+    teamSizeMax < 1 ||
+    teamSizeMax > 10 ||
+    teamSizeMax < teamSizeMin
+  ) {
+    return jsonError('Team size min and max must be between 1 and 10, with max >= min.');
+  }
+
+  const isIeeeWeek = typeof e.is_ieee_week === 'boolean' ? e.is_ieee_week : false;
+
+  const client = getAdminServiceClient();
+  let finalCoordinators = Array.from(coordinatorSet);
+
+  if (isEventCoordinator(admin)) {
+    const { data: existing, error: fetchError } = await client
+      .from('events')
+      .select('id, coordinators')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchError) return jsonError('Could not verify event ownership.', 503);
+    if (existing) {
+      if (!hasCoordinator(existing.coordinators, admin.email)) {
+        return jsonError('You can only modify events assigned to you.', 403);
+      }
+      finalCoordinators = Array.isArray(existing.coordinators)
+        ? existing.coordinators
+            .filter((c): c is string => typeof c === 'string')
+            .map((c) => c.trim().toLowerCase())
+            .filter(Boolean)
+        : [admin.email.toLowerCase()];
+    } else {
+      coordinatorSet.add(admin.email.toLowerCase());
+      finalCoordinators = Array.from(coordinatorSet);
+    }
+  }
+
   const row = {
-    id, title: e.title.trim(), category: e.category, chapter: e.chapter.slice(0, 40), date: e.date,
-    time: e.time.slice(0, 30), venue: e.venue.trim(), image: e.image, description: e.description.trim(),
-    registration_url: e.registration_url || null, is_featured: e.is_featured,
+    id,
+    title,
+    category: e.category,
+    chapter: chapter.slice(0, 40),
+    date,
+    time: time.slice(0, 30),
+    venue,
+    image,
+    description,
+    registration_url: registrationUrl || null,
+    is_featured: e.is_featured,
+    coordinators: finalCoordinators,
+    registration_cost: registrationCost,
+    upi_id: upiId,
+    team_size_min: teamSizeMin,
+    team_size_max: teamSizeMax,
+    is_ieee_week: isIeeeWeek,
   };
-  const { error } = await getAdminServiceClient().from('events').upsert(row);
+
+  const { error } = await client.from('events').upsert(row);
   if (error) return jsonError('Event could not be saved.', 409);
+
   await recordAdminAudit(admin, 'event.saved', 'event', id, { title: row.title });
-  return Response.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json({ success: true, id }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function DELETE(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  const id = new URL(request.url).searchParams.get('id') || '';
-  if (!id || id.length > 80) return jsonError('Event was not found.', 404);
-  const { error } = await getAdminServiceClient().from('events').delete().eq('id', id);
+  if ((admin.role ?? '').toLowerCase() === 'sac') {
+    return jsonError('SAC role cannot modify events.', 403);
+  }
+
+  const id = new URL(request.url).searchParams.get('id')?.trim() || '';
+  if (!id || id.length > 80 || !ID_RE.test(id)) return jsonError('Event was not found.', 404);
+
+  const client = getAdminServiceClient();
+
+  const { data: existing, error: fetchError } = await client
+    .from('events')
+    .select('id, coordinators')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchError) return jsonError('Could not verify event ownership.', 503);
+  if (!existing) return jsonError('Event was not found.', 404);
+
+  if (isEventCoordinator(admin) && !hasCoordinator(existing.coordinators, admin.email)) {
+    return jsonError('You can only delete events assigned to you.', 403);
+  }
+
+  const { error } = await client.from('events').delete().eq('id', id);
   if (error) return jsonError('Event could not be deleted.', 409);
+
   await recordAdminAudit(admin, 'event.deleted', 'event', id);
   return Response.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
 }

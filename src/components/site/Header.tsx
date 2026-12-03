@@ -169,6 +169,8 @@ export default function Header() {
 
   const signedIn = Boolean(user);
 
+  if (pathname?.startsWith('/ieee-week') || pathname?.startsWith('/register-week')) return null;
+
   return (
     <>
       <header

@@ -28,7 +28,7 @@ export default function AnnouncementBar() {
     };
   }, []);
 
-  if (!announcement || pathname?.startsWith('/admin')) return null;
+  if (!announcement || pathname?.startsWith('/admin') || pathname?.startsWith('/ieee-week') || pathname?.startsWith('/register-week')) return null;
 
   const dismiss = () => {
     sessionStorage.setItem(DISMISS_KEY, announcement.message);

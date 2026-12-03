@@ -1,0 +1,533 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  IndianRupee,
+  Mail,
+  MapPin,
+  Sparkles,
+  Tag,
+  Ticket,
+  Users,
+} from "lucide-react";
+import Dither from "@/components/Dither";
+import RegistrationDrawer, { type RegisterableEvent } from "./RegistrationDrawer";
+import "./ieee-week.css";
+
+const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
+
+interface DetailedEvent extends RegisterableEvent {
+  category?: string;
+  time?: string;
+  description?: string;
+  tagline?: string;
+  day?: string;
+  track?: string;
+  posterSrc?: string;
+  coordinators?: string[];
+}
+
+export default function EventDetailsView({ eventId }: { eventId: string }) {
+  const [events, setEvents] = useState<DetailedEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await fetch("/api/events/week", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && Array.isArray(data?.events)) {
+            setEvents(data.events);
+          }
+        }
+      } catch {
+        // leave empty on error
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const decodedId = useMemo(() => {
+    try {
+      return decodeURIComponent(eventId);
+    } catch {
+      return eventId;
+    }
+  }, [eventId]);
+
+  const eventIndex = useMemo(() => {
+    const idx = events.findIndex(
+      (ev) => ev.id.toLowerCase() === decodedId.toLowerCase()
+    );
+    return idx >= 0 ? idx : -1;
+  }, [events, decodedId]);
+
+  const event = eventIndex >= 0 ? events[eventIndex] : null;
+  const generatedPoster = (event?.image || event?.posterSrc || "").trim();
+
+  const rawCost = event?.registration_cost as unknown;
+  const cost =
+    rawCost !== null && rawCost !== undefined && rawCost !== "" && Number.isFinite(Number(rawCost))
+      ? Math.max(0, Number(rawCost))
+      : 0;
+  const minTeam = event?.team_size_min ?? 1;
+  const maxTeam = event?.team_size_max ?? 4;
+  const teamLabel =
+    minTeam === maxTeam
+      ? minTeam === 1
+        ? "Solo"
+        : `${minTeam} Members`
+      : `${minTeam}–${maxTeam} Members`;
+
+  const pocs =
+    event?.coordinators && event.coordinators.length > 0
+      ? event.coordinators
+      : ["bmsceieee@bmsce.ac.in"];
+
+  return (
+    <div className="ieee-week-shell" style={{ overflowX: "hidden" }}>
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          width: "100vw",
+          height: "100svh",
+          zIndex: 0,
+          pointerEvents: "none",
+          backgroundColor: "#1a030c",
+        }}
+      >
+        <DitherCanvas
+          backgroundColor={[0.10, 0.01, 0.045]}
+          waveColor={[0.078, 0.420, 0.271]}
+          waveSpeed={0.03}
+          disableAnimation={false}
+          enableMouseInteraction={true}
+          mouseRadius={0.06}
+          colorNum={4}
+          pixelSize={1}
+          scale={1.5}
+          dpr={1}
+        />
+      </div>
+
+      {/* Ornate Editorial Frame */}
+      <div className="ieee-hero-frame" aria-hidden="true">
+        <div className="ieee-hero-frame--inner" />
+        <svg className="ieee-corner-ornament ieee-corner-tl" viewBox="0 0 48 48" fill="none">
+          <path d="M2 46V12C2 6.477 6.477 2 12 2H46" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M10 10L16 16L10 22L4 16L10 10Z" fill="currentColor" />
+        </svg>
+        <svg className="ieee-corner-ornament ieee-corner-tr" viewBox="0 0 48 48" fill="none">
+          <path d="M2 46V12C2 6.477 6.477 2 12 2H46" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M10 10L16 16L10 22L4 16L10 10Z" fill="currentColor" />
+        </svg>
+        <svg className="ieee-corner-ornament ieee-corner-bl" viewBox="0 0 48 48" fill="none">
+          <path d="M2 46V12C2 6.477 6.477 2 12 2H46" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M10 10L16 16L10 22L4 16L10 10Z" fill="currentColor" />
+        </svg>
+        <svg className="ieee-corner-ornament ieee-corner-br" viewBox="0 0 48 48" fill="none">
+          <path d="M2 46V12C2 6.477 6.477 2 12 2H46" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M10 10L16 16L10 22L4 16L10 10Z" fill="currentColor" />
+        </svg>
+      </div>
+
+      <main
+        style={{
+          position: "relative",
+          zIndex: 10,
+          maxWidth: "1120px",
+          margin: "0 auto",
+          padding: "28px 20px 72px",
+        }}
+      >
+        <div style={{ marginBottom: "24px" }}>
+          <Link href="/register-week" className="ieee-top-pill">
+            <ArrowLeft size={13} />
+            All Events
+          </Link>
+        </div>
+
+        {loading && !event ? (
+          <div
+            style={{
+              padding: "48px 24px",
+              borderRadius: "20px",
+              border: "1px solid rgba(244, 196, 78, 0.25)",
+              background: "rgba(28, 4, 13, 0.72)",
+              textAlign: "center",
+            }}
+          >
+            <p
+              style={{
+                fontFamily: 'var(--font-cinzel), "Cinzel", Georgia, serif',
+                fontSize: "20px",
+                color: "#f4c44e",
+                margin: 0,
+              }}
+            >
+              Loading Event Details...
+            </p>
+            <p style={{ color: "rgba(247, 240, 220, 0.65)", marginTop: "8px", fontSize: "14px" }}>
+              Fetching BMSCE IEEE Week 2026 schedule &amp; pass info.
+            </p>
+          </div>
+        ) : !event ? (
+          <div
+            style={{
+              padding: "48px 24px",
+              borderRadius: "20px",
+              border: "1px solid rgba(244, 196, 78, 0.25)",
+              background: "rgba(28, 4, 13, 0.72)",
+              textAlign: "center",
+            }}
+          >
+            <h1
+              style={{
+                fontFamily: 'var(--font-cinzel), "Cinzel", Georgia, serif',
+                fontSize: "28px",
+                color: "#f4c44e",
+                margin: 0,
+              }}
+            >
+              Event Not Found
+            </h1>
+            <p style={{ color: "rgba(247, 240, 220, 0.75)", marginTop: "10px" }}>
+              We couldn&apos;t find this IEEE Week event.
+            </p>
+            <Link
+              href="/register-week"
+              style={{
+                marginTop: "18px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "10px 20px",
+                borderRadius: "999px",
+                background: "linear-gradient(90deg, #f4c44e, #ffe28a)",
+                color: "#1c040d",
+                fontWeight: 800,
+                fontSize: "13px",
+                textDecoration: "none",
+              }}
+            >
+              Browse All Events
+            </Link>
+          </div>
+        ) : event ? (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
+              gap: "28px",
+              alignItems: "start",
+            }}
+          >
+            {/* Poster Card */}
+            <div
+              style={{
+                borderRadius: "22px",
+                overflow: "hidden",
+                border: "1px solid rgba(244, 196, 78, 0.3)",
+                background: "rgba(28, 4, 13, 0.8)",
+                boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
+              }}
+            >
+              {generatedPoster ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={generatedPoster}
+                  alt={event.title}
+                  style={{
+                    width: "100%",
+                    aspectRatio: "4 / 5",
+                    objectFit: "cover",
+                    display: "block",
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: "100%",
+                    aspectRatio: "4 / 5",
+                    background: "radial-gradient(circle at 50% 40%, #4a0b21, #1c040d)",
+                  }}
+                />
+              )}
+            </div>
+
+            {/* Event Details Panel */}
+            <div
+              style={{
+                borderRadius: "22px",
+                border: "1px solid rgba(244, 196, 78, 0.25)",
+                background: "rgba(28, 4, 13, 0.78)",
+                backdropFilter: "blur(12px)",
+                padding: "28px",
+                boxShadow: "0 24px 60px rgba(0, 0, 0, 0.4)",
+              }}
+            >
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "5px 12px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(244, 196, 78, 0.38)",
+                    background: "rgba(244, 196, 78, 0.1)",
+                    color: "#ffe28a",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    letterSpacing: "0.1em",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  <Sparkles size={12} />
+                  {event.chapter || event.track || "IEEE BMSCE"}
+                </span>
+
+                {event.category && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "5px 12px",
+                      borderRadius: "999px",
+                      border: "1px solid rgba(247, 240, 220, 0.2)",
+                      color: "rgba(247, 240, 220, 0.85)",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    <Tag size={11} />
+                    {event.category}
+                  </span>
+                )}
+              </div>
+
+              <h1
+                style={{
+                  margin: 0,
+                  fontFamily: 'var(--font-cinzel), "Cinzel", Georgia, serif',
+                  fontSize: "clamp(1.7rem, 3.2vw, 2.5rem)",
+                  fontWeight: 700,
+                  lineHeight: 1.15,
+                  color: "#f7f0dc",
+                }}
+              >
+                {event.title}
+              </h1>
+
+              <p
+                style={{
+                  marginTop: "16px",
+                  fontSize: "15px",
+                  lineHeight: 1.7,
+                  color: "rgba(247, 240, 220, 0.84)",
+                  whiteSpace: "pre-line",
+                }}
+              >
+                {event.description || event.tagline || "Join us for this flagship IEEE Week 2026 event at BMSCE."}
+              </p>
+
+              {/* Key Info Grid */}
+              <div
+                style={{
+                  marginTop: "24px",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                {event.date && (
+                  <div
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: "14px",
+                      border: "1px solid rgba(244, 196, 78, 0.18)",
+                      background: "rgba(255, 255, 255, 0.03)",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "#f4c44e", fontWeight: 700 }}>
+                      <Calendar size={13} /> Date
+                    </div>
+                    <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 600, color: "#f7f0dc" }}>
+                      {event.date}
+                    </div>
+                  </div>
+                )}
+
+                {event.time && (
+                  <div
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: "14px",
+                      border: "1px solid rgba(244, 196, 78, 0.18)",
+                      background: "rgba(255, 255, 255, 0.03)",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "#f4c44e", fontWeight: 700 }}>
+                      <Clock size={13} /> Time
+                    </div>
+                    <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 600, color: "#f7f0dc" }}>
+                      {event.time}
+                    </div>
+                  </div>
+                )}
+
+                {event.venue && (
+                  <div
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: "14px",
+                      border: "1px solid rgba(244, 196, 78, 0.18)",
+                      background: "rgba(255, 255, 255, 0.03)",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "#f4c44e", fontWeight: 700 }}>
+                      <MapPin size={13} /> Venue
+                    </div>
+                    <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 600, color: "#f7f0dc" }}>
+                      {event.venue}
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: "14px",
+                    border: "1px solid rgba(244, 196, 78, 0.18)",
+                    background: "rgba(255, 255, 255, 0.03)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "#f4c44e", fontWeight: 700 }}>
+                    <IndianRupee size={13} /> Registration Fee
+                  </div>
+                  <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 700, color: cost === 0 ? "#6ee7b7" : "#ffe28a" }}>
+                    {cost > 0 ? `₹${cost}` : "Free Entry"}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: "14px",
+                    border: "1px solid rgba(244, 196, 78, 0.18)",
+                    background: "rgba(255, 255, 255, 0.03)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "#f4c44e", fontWeight: 700 }}>
+                    <Users size={13} /> Team Size
+                  </div>
+                  <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 600, color: "#f7f0dc" }}>
+                    {teamLabel}
+                  </div>
+                </div>
+              </div>
+
+              {/* Contact / Point of Contact */}
+              <div
+                style={{
+                  marginTop: "20px",
+                  padding: "16px",
+                  borderRadius: "16px",
+                  border: "1px solid rgba(244, 196, 78, 0.22)",
+                  background: "rgba(244, 196, 78, 0.05)",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    letterSpacing: "0.1em",
+                    textTransform: "uppercase",
+                    color: "#f4c44e",
+                    marginBottom: "8px",
+                  }}
+                >
+                  Point of Contact (Event Coordinators)
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                  {pocs.map((email) => (
+                    <a
+                      key={email}
+                      href={`mailto:${email}`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "6px 12px",
+                        borderRadius: "999px",
+                        border: "1px solid rgba(244, 196, 78, 0.28)",
+                        background: "rgba(28, 4, 13, 0.65)",
+                        color: "#f7f0dc",
+                        fontSize: "12.5px",
+                        textDecoration: "none",
+                      }}
+                    >
+                      <Mail size={12} color="#f4c44e" />
+                      {email}
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              {/* Primary CTA */}
+              <div style={{ marginTop: "26px", display: "flex", flexWrap: "wrap", gap: "12px" }}>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                    padding: "13px 26px",
+                    borderRadius: "999px",
+                    border: "none",
+                    background: "linear-gradient(90deg, #f4c44e, #ffe28a)",
+                    color: "#1c040d",
+                    fontSize: "13px",
+                    fontWeight: 800,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    cursor: "pointer",
+                    boxShadow: "0 12px 28px rgba(244, 196, 78, 0.28)",
+                  }}
+                >
+                  <Ticket size={15} />
+                  Register Now
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </main>
+
+      <RegistrationDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        events={events}
+        selectedEvent={event}
+      />
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { Activity, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { AdminProvider, useAdmin } from '@/components/admin/AdminContext';
 import { clearAdminSession } from '@/lib/auth';
 import { isDemoMode } from '@/lib/supabase';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 const nav = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/orders', label: 'Applications', icon: ClipboardCheck, badge: 'pending' as const },
+  { href: '/admin/events', label: 'Events', icon: Calendar },
   { href: '/admin/xtreme', label: 'IEEEXtreme 20.0', icon: Trophy },
   { href: '/admin/members', label: 'Members', icon: Users },
   { href: '/admin/announcement', label: 'Announcement', icon: Megaphone },
@@ -26,6 +27,10 @@ function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { admin, orders } = useAdmin();
+  const visibleNav =
+    admin.role?.toLowerCase() === 'event-coordinator'
+      ? nav.filter((n) => n.href === '/admin/events')
+      : nav;
   const pending = orders.filter((o) => o.status === 'pending').length;
   const isActive = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname?.startsWith(href));
 
@@ -44,13 +49,17 @@ function Sidebar() {
             <p className="mt-0.5 truncate text-sm font-semibold">{admin.email}</p>
             {admin.role && (
               <span className="mt-2 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/85">
-                {admin.role === 'sac' ? 'Role: SAC (IEEEXtreme)' : `Role: ${admin.role}`}
+                {admin.role.toLowerCase() === 'sac'
+                  ? 'Role: SAC (IEEEXtreme)'
+                  : admin.role.toLowerCase() === 'event-coordinator'
+                    ? 'Role: Event Coordinator'
+                    : `Role: ${admin.role}`}
               </span>
             )}
             {isDemoMode() && <span className="mt-1.5 block rounded-full bg-brand-orange/20 px-2 py-0.5 text-[11px] font-semibold text-brand-orange">Demo mode · sample data</span>}
           </div>
           <nav className="space-y-1" aria-label="Admin">
-            {nav.map((n) => {
+            {visibleNav.map((n) => {
               const active = isActive(n.href);
               return (
                 <Link key={n.href} href={n.href} className={cn('relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors', active ? 'text-ink' : 'text-ink-soft hover:bg-white hover:text-ink')}>
@@ -75,7 +84,7 @@ function Sidebar() {
 
       {/* Mobile tabs */}
       <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 lg:hidden">
-        {nav.map((n) => (
+        {visibleNav.map((n) => (
           <Link key={n.href} href={n.href} className={cn('flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium', isActive(n.href) ? 'bg-ink text-white' : 'bg-white text-ink-soft')}>
             <n.icon className="h-4 w-4" /> {n.label}
             {n.badge && pending > 0 && <span className="rounded-full bg-brand-orange px-1.5 text-[11px] font-bold text-white">{pending}</span>}

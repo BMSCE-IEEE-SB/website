@@ -542,7 +542,7 @@ export default function AdminEventsPage() {
                     onClick={() => {
                       const url = `${window.location.origin}/register-week/${encodeURIComponent(ev.id)}`;
                       navigator.clipboard?.writeText(url);
-                      showToast('success', `Copied link: /register-week/${ev.id}`);
+                      toast('success', `Copied link: /register-week/${ev.id}`);
                     }}
                     className="btn border border-line bg-white text-ink hover:bg-paper"
                     title="Copy direct event details link"

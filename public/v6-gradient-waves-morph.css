@@ -2166,10 +2166,12 @@ body.v3-active.modal-open {
 
 .morph-controls-bar {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 0 12px;
+  text-align: center;
 }
 
 .morph-dot-sep {
@@ -2214,6 +2216,7 @@ body.v3-active.modal-open {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-decoration: none;
+  white-space: nowrap;
   color: #2a1405;
   background: linear-gradient(135deg, #ffe28a 0%, #f4c44e 55%, #d49b27 100%);
   border: 1px solid rgba(255, 226, 138, 0.85);

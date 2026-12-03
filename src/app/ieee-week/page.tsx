@@ -18,6 +18,7 @@ export default function HomePage() {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [bgMountNode, setBgMountNode] = useState<HTMLElement | null>(null);
   const [v3Active, setV3Active] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
   const [events, setEvents] = useState<RegisterableEvent[]>([]);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | undefined>(undefined);
@@ -190,8 +191,12 @@ export default function HomePage() {
     };
 
     const onScroll = () => syncTarget(false);
-    const onResize = () => syncTarget(true);
+    const onResize = () => {
+      setIsMobile(window.innerWidth < 768);
+      syncTarget(true);
+    };
 
+    setIsMobile(window.innerWidth < 768);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     syncTarget(true);
@@ -257,11 +262,15 @@ export default function HomePage() {
                 items={carouselItems}
                 preset="liquid"
                 intro="rise"
-                cardHeight={0.82}
-                gap={32}
+                cardHeight={isMobile ? 0.62 : 0.82}
+                gap={isMobile ? 16 : 32}
                 maxVisibleCards={4}
-                lensWidth={1.2}
-                reach={0.28}
+                lensWidth={isMobile ? 2 : 1.2}
+                reach={isMobile ? 0 : 0.28}
+                bend={isMobile ? 0 : undefined}
+                tilt={isMobile ? 0 : undefined}
+                dispersion={isMobile ? 0 : undefined}
+                squeeze={isMobile ? 0 : 0.2}
                 onSelect={(_idx: number, item: { event?: RegisterableEvent }) => {
                   setSelectedEvent(item?.event ?? null);
                   setRegOpen(true);

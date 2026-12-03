@@ -85,6 +85,7 @@ export default function HomePage() {
     }
 
     const track = document.getElementById("morph-scroll-track");
+    const stickyStage = document.getElementById("morph-sticky-stage");
     const aboutLayer = document.getElementById("morph-about-layer");
     const eventsSection = document.getElementById("events-showcase-section");
     const heroSection = document.getElementById("hero");
@@ -120,12 +121,13 @@ export default function HomePage() {
     let lastTime = performance.now();
 
     const applyProgress = (p: number) => {
-      const heroOut = smoothstep(0.06, 0.52, p);
+      const heroOut = smoothstep(0.02, 0.55, p);
       const heroOpacity = 1 - heroOut;
       const heroScale = 1 - heroOut * 0.04;
       const heroY = -heroOut * 24;
 
-      const aboutIn = smoothstep(0.28, 0.78, p);
+      // About settles by 0.75 and then holds still before the events section arrives
+      const aboutIn = smoothstep(0.28, 0.75, p);
       const aboutY = (1 - aboutIn) * 28;
       const interactive = aboutIn > 0.5;
 
@@ -157,7 +159,7 @@ export default function HomePage() {
     const tickScroll = (now: number) => {
       const dt = Math.min((now - lastTime) * 0.001, 0.05);
       lastTime = now;
-      const alpha = 1 - Math.exp(-14 * dt);
+      const alpha = 1 - Math.exp(-9 * dt);
       const diff = targetProgress - smoothProgress;
 
       if (Math.abs(diff) < 0.0005) {
@@ -175,7 +177,9 @@ export default function HomePage() {
     const syncTarget = (immediate = false) => {
       if (!track) return;
       const rect = track.getBoundingClientRect();
-      const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
+      // Measure against the sticky stage (svh): innerHeight changes when a phone's URL bar hides
+      const stageHeight = stickyStage?.offsetHeight || window.innerHeight;
+      const maxScroll = Math.max(1, track.offsetHeight - stageHeight);
       targetProgress = Math.min(1, Math.max(0, -rect.top / maxScroll));
 
       if (immediate) {
@@ -191,9 +195,13 @@ export default function HomePage() {
     };
 
     const onScroll = () => syncTarget(false);
+    let lastWidth = window.innerWidth;
     const onResize = () => {
       setIsMobile(window.innerWidth < 768);
-      syncTarget(true);
+      // Height-only resizes are the phone toolbar: ease to the new value instead of jumping
+      const widthChanged = window.innerWidth !== lastWidth;
+      lastWidth = window.innerWidth;
+      syncTarget(widthChanged);
     };
 
     setIsMobile(window.innerWidth < 768);
@@ -244,11 +252,11 @@ export default function HomePage() {
             backgroundColor={[0.10, 0.01, 0.045]}
             waveColor={[0.078, 0.420, 0.271]}
             waveSpeed={0.03}
-            disableAnimation={false}
+            disableAnimation={!v3Active}
             enableMouseInteraction={true}
             mouseRadius={0.06}
             colorNum={4}
-            pixelSize={1}
+            pixelSize={isMobile ? 2 : 1}
             scale={1.5}
             dpr={1}
           />,
@@ -262,6 +270,7 @@ export default function HomePage() {
                 items={carouselItems}
                 preset="liquid"
                 intro="rise"
+                captureWheel={false}
                 cardHeight={isMobile ? 0.62 : 0.82}
                 gap={isMobile ? 16 : 32}
                 maxVisibleCards={4}

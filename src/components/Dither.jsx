@@ -575,12 +575,17 @@ const Dither = ({
       }
     };
 
+    // Touch only reacts to a real tap, so swiping to scroll leaves the background alone
+    let tapStart = null;
+    let scrolledAt = -Infinity;
+
     const onPointerMove = event => {
+      if (event.pointerType === 'touch') return;
       locate(event);
       wake();
     };
 
-    const onPointerDown = event => {
+    const ripple = event => {
       const s = settingsRef.current;
       locate(event);
       if (!pointer.inside || !s.clickRipple || reduce) return;
@@ -590,8 +595,42 @@ const Dither = ({
       wake();
     };
 
+    const onPointerDown = event => {
+      if (event.pointerType !== 'touch') {
+        ripple(event);
+        return;
+      }
+      const now = performance.now();
+      // A finger that lands on a still-moving page is stopping the scroll, not tapping
+      tapStart =
+        now - scrolledAt < 120 ? null : { id: event.pointerId, x: event.clientX, y: event.clientY, t: now };
+    };
+
     const onPointerUp = event => {
-      if (event.pointerType !== 'mouse') pointer.inside = false;
+      if (event.pointerType !== 'touch') {
+        if (event.pointerType !== 'mouse') pointer.inside = false;
+        return;
+      }
+      const start = tapStart;
+      tapStart = null;
+      if (
+        start &&
+        start.id === event.pointerId &&
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10 &&
+        performance.now() - start.t < 500
+      ) {
+        ripple(event);
+      }
+      pointer.inside = false;
+    };
+
+    const onPointerCancel = () => {
+      tapStart = null;
+      pointer.inside = false;
+    };
+
+    const onScroll = () => {
+      scrolledAt = performance.now();
     };
 
     const onPointerLeave = () => {
@@ -616,7 +655,8 @@ const Dither = ({
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointerup', onPointerUp, { passive: true });
-    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerCancel, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
     resize();
@@ -641,7 +681,8 @@ const Dither = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('scroll', onScroll);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       gl.deleteProgram(wave.program);

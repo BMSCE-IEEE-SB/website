@@ -798,8 +798,10 @@ const FlexCarousel = ({
       }
 
       if (focus.pending >= 0 && mode === 'spring' && Math.abs(goal - pos) < 1.5 && Math.abs(vel) < 30) {
-        if (current === focus.pending) openFocus(current);
-        else focus.pending = -1;
+        if (current === focus.pending) {
+          openFocus(current);
+          callbacksRef.current.onSelect?.(current, itemsRef.current[current]);
+        } else focus.pending = -1;
       }
 
       if (
@@ -1020,6 +1022,7 @@ const FlexCarousel = ({
       pointer.startPos = pos;
       pointer.dragging = false;
       pointer.samples = [{ x, t: performance.now() }];
+      focus.pending = -1;
       interactedAt = performance.now();
       if (Math.abs(vel) > 40) {
         goal = pos;
@@ -1087,6 +1090,19 @@ const FlexCarousel = ({
           velocity = -((lastSample.x - first.x) / (lastSample.t - first.t)) * 1000;
         }
         vel = velocity;
+        // A short touch swipe moves exactly one card; a long drag lands where the finger left it
+        const from = snapPoint(m, pointer.startPos);
+        const width0 = m.widths[nearest(m, from)];
+        const moved = pos - from;
+        if (pointer.touch && Math.abs(moved) < width0) {
+          const direction =
+            Math.abs(velocity) > 300 ? Math.sign(velocity) : Math.abs(moved) > width0 * 0.2 ? Math.sign(moved) : 0;
+          goal = from;
+          mode = 'spring';
+          if (direction) step(m, direction);
+          else start();
+          return;
+        }
         const landing = snapPoint(m, pos + velocity * 0.32);
         goal = landing;
         if (Math.abs(velocity) > 400 && Math.abs(landing - pos) < 1) step(m, velocity > 0 ? 1 : -1);
@@ -1094,9 +1110,16 @@ const FlexCarousel = ({
         start();
         return;
       }
-      if (closeFocus()) return;
       const [x, y] = localPoint(e);
-      const hit = instances.find(inst => x >= inst.x0 && x <= inst.x1 && y >= inst.y0 && y <= inst.y1);
+      // Last drawn is on top
+      const hit = [...instances].reverse().find(inst => x >= inst.x0 && x <= inst.x1 && y >= inst.y0 && y <= inst.y1);
+      if (focus.target > 0) {
+        // Tapping the enlarged card reopens its form; tapping anywhere else closes it
+        if (hit && hit.index === focus.index) {
+          callbacksRef.current.onSelect?.(hit.index, itemsRef.current[hit.index]);
+        } else closeFocus();
+        return;
+      }
       if (!hit) return;
       if (hit.index === activeIndex && Math.abs(goal - pos) < 2) {
         callbacksRef.current.onSelect?.(hit.index, itemsRef.current[hit.index]);

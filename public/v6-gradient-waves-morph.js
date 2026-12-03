@@ -254,6 +254,7 @@
       function finishIntroSequence(startCruise = true) {
         if (introFinished) return;
         introFinished = true;
+        lastInputAt = performance.now();
         clearIntroTimers();
 
         const overlay = document.getElementById('intro-overlay');
@@ -1008,6 +1009,9 @@
       let modalOpen = false;
       let lastFrameTime = 0;
       let warmedBehindIntro = false;
+      let lastInputAt = 0;
+      let touchHeld = false;
+      const IDLE_RESUME_MS = 900;
       const CHAPTER_TARGETS = [0.00, 0.48, 0.96];
 
       function updateCruiseUI() {
@@ -1019,6 +1023,7 @@
 
       function scrollToChapter(idx) {
         autoCruiseActive = false;
+        lastInputAt = performance.now();
         updateCruiseUI();
         targetProgress = clamp(CHAPTER_TARGETS[idx] !== undefined ? CHAPTER_TARGETS[idx] : 0, 0, 1);
       }
@@ -1214,7 +1219,8 @@
           cinematicRafId = 0;
           return;
         }
-        const dt = lastFrameTime ? Math.min(Math.max((time - lastFrameTime) / 1000, 0.001), 0.05) : 0.016;
+        const elapsed = lastFrameTime ? Math.max((time - lastFrameTime) / 1000, 0.001) : 0.016;
+        const dt = Math.min(elapsed, 0.05);
         lastFrameTime = time;
 
         // Paint scene frame 1 behind opaque intro overlay once, then dedicate intro frames cleanly to keyboard boot
@@ -1229,6 +1235,12 @@
           return;
         }
 
+        // The scroll must never sit half-open: once input stops, carry on to the main page
+        if (!autoCruiseActive && !modalOpen && !touchHeld && time - lastInputAt > IDLE_RESUME_MS) {
+          autoCruiseActive = true;
+          updateCruiseUI();
+        }
+
         if (autoCruiseActive && !modalOpen) {
           if (targetProgress < 0.999) {
             const rate =
@@ -1236,7 +1248,7 @@
                 targetProgress < 0.34 ? 0.28 :
                   targetProgress < 0.58 ? 0.22 :
                     targetProgress < 0.88 ? 0.26 : 0.22;
-            targetProgress = clamp(targetProgress + rate * dt, 0, 1);
+            targetProgress = clamp(targetProgress + rate * Math.min(elapsed, 0.15), 0, 1);
           } else {
             autoCruiseActive = false;
             updateCruiseUI();
@@ -2734,8 +2746,7 @@
         document.addEventListener('mouseleave', () => { pointerActive = false; });
         let seasonalKeyBuf = '';
         let seasonalTapTimes = [];
-        window.addEventListener('pointerdown', (e) => {
-          updatePointer(e.clientX, e.clientY);
+        const burstAt = (e) => {
           // Hidden multi-tap unlock on top-left cloud contour
           if (DOM.cloudLeftWrap) {
             const cr = DOM.cloudLeftWrap.getBoundingClientRect();
@@ -2802,7 +2813,22 @@
               c.glow = Math.max(c.glow, f * 0.9);
             }
           }
+        };
+
+        // Mouse reacts on press; touch only on a real tap, never on the start of a swipe
+        let tapStart = null;
+        window.addEventListener('pointerdown', (e) => {
+          updatePointer(e.clientX, e.clientY);
+          if (e.pointerType === 'mouse') burstAt(e);
+          else tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
         }, { passive: true });
+        window.addEventListener('pointerup', (e) => {
+          if (!tapStart || tapStart.id !== e.pointerId) return;
+          const isTap = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 500;
+          tapStart = null;
+          if (isTap) burstAt(e);
+        }, { passive: true });
+        window.addEventListener('pointercancel', () => { tapStart = null; }, { passive: true });
 
         // Wheel / Trackpad smooth scroll
         window.addEventListener('wheel', (e) => {
@@ -2812,6 +2838,7 @@
             return;
           }
           if (autoCruiseActive) { autoCruiseActive = false; updateCruiseUI(); }
+          lastInputAt = performance.now();
           targetProgress = clamp(targetProgress + e.deltaY * 0.00023, 0, 1);
         }, { passive: true });
 
@@ -2820,6 +2847,7 @@
         window.addEventListener('touchstart', (e) => {
           if (modalOpen) return;
           if (e.touches && e.touches[0]) {
+            touchHeld = true;
             lastTouchY = e.touches[0].clientY;
             updatePointer(e.touches[0].clientX, e.touches[0].clientY);
           }
@@ -2837,10 +2865,13 @@
           updatePointer(e.touches[0].clientX, curY);
           const dy = lastTouchY - curY;
           lastTouchY = curY;
+          lastInputAt = performance.now();
           targetProgress = clamp(targetProgress + dy * 0.0014, 0, 1);
         }, { passive: true });
 
-        window.addEventListener('touchend', () => { lastTouchY = null; }, { passive: true });
+        const onTouchDone = () => { lastTouchY = null; touchHeld = false; };
+        window.addEventListener('touchend', onTouchDone, { passive: true });
+        window.addEventListener('touchcancel', onTouchDone, { passive: true });
 
         // Keyboard navigation + stealth code listener
         window.addEventListener('keydown', (e) => {
@@ -2862,6 +2893,7 @@
           if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Space', ' '].includes(e.key)) {
             if (!introFinished) { finishIntroSequence(false); return; }
             if (autoCruiseActive) { autoCruiseActive = false; updateCruiseUI(); }
+            lastInputAt = performance.now();
             if (e.key === 'ArrowDown' || e.key === ' ' || e.key === 'Space') targetProgress = clamp(targetProgress + 0.038, 0, 1);
             else if (e.key === 'ArrowUp') targetProgress = clamp(targetProgress - 0.038, 0, 1);
             else if (e.key === 'PageDown') targetProgress = clamp(targetProgress + 0.13, 0, 1);
@@ -3166,10 +3198,16 @@
     if (v3Root) v3Root.setAttribute("aria-hidden", "false");
     document.documentElement.classList.add("v3-active");
     document.body.classList.add("v3-active");
-    if (typeof window.__onV3MorphEnter === "function") window.__onV3MorphEnter();
-    if (typeof window.__resizeV3Canvases === "function") window.__resizeV3Canvases();
+    // A canvas/GPU error here must not stop the timers below that reveal the page
+    let target = null;
+    try {
+      if (typeof window.__onV3MorphEnter === "function") window.__onV3MorphEnter();
+      if (typeof window.__resizeV3Canvases === "function") window.__resizeV3Canvases();
+      target = syncMorphTitleToWebGLTarget();
+    } catch (err) {
+      console.error(err);
+    }
 
-    const target = syncMorphTitleToWebGLTarget();
     let dx = 0;
     let dy = 0;
     let startScale = 0.36;
@@ -3222,7 +3260,7 @@
     // Phase 2: Lock & emit refined champagne-gold glow pulse at exact resting coordinates (~300ms settle)
     transitionTimers.push(
       setTimeout(() => {
-        syncMorphTitleToWebGLTarget();
+        try { syncMorphTitleToWebGLTarget(); } catch (err) { console.error(err); }
         if (morphTitle) {
           morphTitle.classList.remove("is-flying");
           morphTitle.classList.add("is-settled");
@@ -3455,7 +3493,7 @@
   }
 
   function renderGradientWaves(now) {
-    if (!v3Active) {
+    if (!v3Active || (wavesCanvas && !wavesCanvas.isConnected)) {
       wavesRafId = 0;
       return;
     }
@@ -3836,7 +3874,18 @@
     syncMorphTitleToWebGLTarget();
   }
 
-  window.addEventListener("resize", resize);
+  let sizedW = window.innerWidth;
+  let sizedH = window.innerHeight;
+  window.addEventListener("resize", () => {
+    const toolbarOnly =
+      window.matchMedia("(pointer: coarse)").matches &&
+      window.innerWidth === sizedW &&
+      Math.abs(window.innerHeight - sizedH) < 160;
+    if (toolbarOnly) return;
+    sizedW = window.innerWidth;
+    sizedH = window.innerHeight;
+    resize();
+  });
   resize();
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
@@ -3850,7 +3899,7 @@
   const splatQueue = [];
 
   window.addEventListener("pointermove", (e) => {
-    if (!v3Active) return;
+    if (!v3Active || e.pointerType === "touch") return;
     const x = e.clientX / window.innerWidth;
     const y = 1.0 - e.clientY / window.innerHeight;
     pointerNormX = x - 0.5;

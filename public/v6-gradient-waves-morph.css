@@ -664,6 +664,18 @@
   transition: opacity 0.4s ease;
 }
 
+/* Full-screen animated blurs stall phone GPUs during the hand-off; fade only */
+@media (pointer: coarse) {
+  #cinematic-experience.is-morphing-to-v3 #cloud-top-left-wrap,
+  #cinematic-experience.is-morphing-to-v3 #cloud-top-right-wrap,
+  #cinematic-experience.is-morphing-to-v3 #wave-transition-layer,
+  #cinematic-experience.is-morphing-to-v3 #spark-canvas,
+  #cinematic-experience.is-morphing-to-v3 #royal-backdrop,
+  #cinematic-experience.is-morphing-to-v3 #scroll-assembly {
+    filter: none;
+  }
+}
+
 #cinematic-experience.fade-out {
   opacity: 0;
   pointer-events: none;
@@ -1980,7 +1992,7 @@ body.v3-active.modal-open {
 #morph-scroll-track {
   position: relative;
   width: 100%;
-  height: 190svh;
+  height: 230svh;
   pointer-events: none;
   touch-action: pan-y;
 }

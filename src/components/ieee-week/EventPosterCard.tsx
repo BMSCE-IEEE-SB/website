@@ -120,12 +120,12 @@ export function EventPosterCard({
             </div>
           </div>
 
-          {/* Back Face: Event Details */}
+          {/* Back Face: Dedicated Event Poster Slot + Summary */}
           <div
             aria-hidden={!isFlipped}
-            className="poster-flip-face poster-flip-face--back flex flex-col overflow-y-auto border border-[#F6B32B] bg-[#F9EED3] p-3.5 text-[#540228] sm:p-4"
+            className="poster-flip-face poster-flip-face--back flex flex-col border border-[#F6B32B] bg-[#F9EED3] p-3 text-[#540228] sm:p-3.5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#905101]/25 pb-1.5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#905101]/25 pb-1.5">
               <span className="border border-[#1C5135] bg-[#1C5135] px-2 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.55rem] font-bold tracking-[0.12em] text-[#F9EED3] uppercase">
                 {clubLabel}
               </span>
@@ -134,34 +134,63 @@ export function EventPosterCard({
               </span>
             </div>
 
-            <h3 className="mt-1.5 font-[family-name:var(--font-cinzel)] text-sm font-black leading-snug text-[#540228] sm:text-base">
-              {event.title}
-            </h3>
+            <div className="mt-2 flex min-h-0 flex-1 items-stretch gap-2.5 sm:gap-3">
+              {/* Dedicated Event Poster Slot (3:4 portrait poster aspect ratio) */}
+              <div className="poster-back-slot relative h-full shrink-0 overflow-hidden">
+                {event.posterUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={event.posterUrl}
+                    alt={`${event.title} poster`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-between p-2 text-center">
+                    <span className="inline-block border border-[#905101]/45 bg-[#1C5135] px-1.5 py-0.5 font-[family-name:var(--font-cinzel)] text-[0.48rem] font-bold tracking-[0.12em] text-[#F9EED3] uppercase">
+                      {event.organisingClub}
+                    </span>
 
-            <div className="mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-0.5 border-y border-[#905101]/20 py-1 text-[0.7rem] font-semibold leading-tight text-[#1C5135]">
-              <span>Date: {event.dateLabel}</span>
-              <span>Time: {event.time}</span>
-              <span>Venue: {event.venue}</span>
-              <span>Fee: ₹{event.feeInr}</span>
+                    <div className="my-auto px-0.5">
+                      <p className="line-clamp-3 font-[family-name:var(--font-cinzel)] text-[0.62rem] font-black leading-tight text-[#540228] sm:text-[0.68rem]">
+                        {event.title}
+                      </p>
+                    </div>
+
+                    <span className="w-full border-t border-[#D99326]/55 pt-1 font-[family-name:var(--font-cinzel)] text-[0.46rem] font-bold tracking-[0.12em] text-[#905101] uppercase">
+                      Poster Coming Soon
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Event Summary & Key Info */}
+              <div className="flex min-w-0 flex-1 flex-col justify-between overflow-hidden">
+                <div>
+                  <h3 className="line-clamp-2 font-[family-name:var(--font-cinzel)] text-[0.82rem] font-black leading-snug text-[#540228] sm:text-[0.9rem]">
+                    {event.title}
+                  </h3>
+
+                  <div className="mt-1 grid grid-cols-1 gap-y-0.5 border-y border-[#905101]/20 py-1 text-[0.65rem] font-semibold leading-tight text-[#1C5135] sm:text-[0.68rem]">
+                    <span className="truncate">
+                      {event.dateLabel} &middot; {event.time}
+                    </span>
+                    <span className="truncate">
+                      {event.venue} &middot; ₹{event.feeInr}
+                    </span>
+                  </div>
+
+                  <p className="mt-1.5 line-clamp-4 font-[family-name:var(--font-garamond)] text-[0.82rem] leading-snug text-[#3a1224] sm:line-clamp-5 sm:text-[0.86rem]">
+                    {event.summary}
+                  </p>
+                </div>
+
+                {event.highlights.length > 0 && (
+                  <p className="mt-1 truncate border-t border-[#905101]/15 pt-1 font-[family-name:var(--font-cinzel)] text-[0.52rem] font-bold tracking-[0.08em] text-[#905101] uppercase">
+                    {event.highlights[0]}
+                  </p>
+                )}
+              </div>
             </div>
-
-            <p className="mt-1.5 font-[family-name:var(--font-garamond)] text-[0.88rem] leading-snug text-[#3a1224]">
-              {event.summary}
-            </p>
-
-            {event.highlights.length > 0 && (
-              <ul className="mt-1.5 space-y-0.5 text-[0.74rem] leading-snug text-[#540228]">
-                {event.highlights.map((item) => (
-                  <li key={item} className="flex items-start gap-1.5">
-                    <span
-                      className="mt-1.5 h-1 w-1 shrink-0 rotate-45 bg-[#905101]"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </div>
       </div>

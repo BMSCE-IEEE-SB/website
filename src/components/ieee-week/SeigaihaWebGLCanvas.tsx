@@ -16,6 +16,7 @@ export interface SeigaihaWebGLHandle {
 export interface SeigaihaWebGLCanvasProps {
   sceneStateRef: React.MutableRefObject<IeeeWeekSceneState>;
   reducedMotion: boolean;
+  introDone: boolean;
   onContextLostChange?: (lost: boolean) => void;
 }
 
@@ -111,9 +112,12 @@ function createDiamondTexture(): THREE.CanvasTexture | null {
 
 const SEIGAIHA_VERTEX_SHADER = /* glsl */ `
   varying vec3 vDir;
+  varying vec2 vScreenUv;
   void main() {
     vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 clipPos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vScreenUv = (clipPos.xy / max(clipPos.w, 0.0001)) * 0.5 + 0.5;
+    gl_Position = clipPos;
   }
 `;
 
@@ -124,6 +128,7 @@ const SEIGAIHA_FRAGMENT_SHADER = /* glsl */ `
   uniform float uHover;
   uniform float uVelocity;
   varying vec3 vDir;
+  varying vec2 vScreenUv;
 
   float seigaihaLayer(vec2 tile) {
     vec2 centers[4];
@@ -150,45 +155,69 @@ const SEIGAIHA_FRAGMENT_SHADER = /* glsl */ `
     vec2 uv = vec2(lon * 14.0 + uProgress * 1.8, lat * 14.0 + uTime * 0.015);
     vec2 tile = fract(uv * vec2(1.0, 2.0));
 
-    vec3 plumBase = vec3(0.329, 0.008, 0.157);    // #540228 Deep Wine-Crimson Plum
-    vec3 warmCrimson = vec3(0.369, 0.024, 0.161); // #5e0629 Warm Crimson
-    vec3 rubyMid = vec3(0.388, 0.020, 0.188);     // #630530 Rich Ruby-Burgundy
-    vec3 plumDeep = vec3(0.294, 0.008, 0.141);    // #4b0224 Deep Plum-Burgundy
-    vec3 plumDark = vec3(0.263, 0.008, 0.125);    // #430220 Deep Wine-Plum
-    vec3 arcRose = vec3(0.478, 0.106, 0.278);     // #7a1b47 Rose-Burgundy Arc
-    vec3 arcMagenta = vec3(0.541, 0.133, 0.322);  // #8a2252 Rose-Magenta Arc
-    vec3 gold = vec3(0.965, 0.702, 0.169);        // #F6B32B Sunflower Gold
+    // 6-page ombré stops (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+    vec3 p0Top = vec3(0.329, 0.008, 0.157); // #540228 Deep Wine-Crimson
+    vec3 p0Bot = vec3(0.231, 0.004, 0.106); // #3b011b
 
-    // Harmonious deep crimson / ruby-burgundy / wine-plum mood across 0.0 -> 0.5 -> 1.0
+    vec3 p1Top = vec3(0.408, 0.027, 0.212); // #680736 Royal Plum-Burgundy
+    vec3 p1Bot = vec3(0.271, 0.012, 0.137); // #450323
+
+    vec3 p2Top = vec3(0.086, 0.294, 0.188); // #164b30 Deep Forest-Emerald
+    vec3 p2Bot = vec3(0.043, 0.161, 0.102); // #0b291a
+
+    vec3 p3Top = vec3(0.490, 0.255, 0.031); // #7d4108 Burnished Amber-Bronze
+    vec3 p3Bot = vec3(0.290, 0.133, 0.012); // #4a2203
+
+    vec3 p4Top = vec3(0.149, 0.082, 0.278); // #261547 Midnight Indigo-Plum
+    vec3 p4Bot = vec3(0.075, 0.035, 0.149); // #130926
+
+    vec3 p5Top = vec3(0.259, 0.008, 0.125); // #420220 Velvet Crimson-Noir
+    vec3 p5Bot = vec3(0.133, 0.004, 0.063); // #220110
+
+    vec3 gold = vec3(0.965, 0.702, 0.169);  // #F6B32B Sunflower Gold
+
     float p = clamp(uProgress, 0.0, 1.0);
-    vec3 pageTint = plumBase;
-    pageTint = mix(pageTint, warmCrimson, smoothstep(0.0, 0.25, p));
-    pageTint = mix(pageTint, rubyMid, smoothstep(0.25, 0.50, p));
-    pageTint = mix(pageTint, plumDeep, smoothstep(0.50, 0.75, p));
-    pageTint = mix(pageTint, plumDark, smoothstep(0.75, 1.0, p));
+    vec3 topColor = p0Top;
+    topColor = mix(topColor, p1Top, smoothstep(0.0, 0.2, p));
+    topColor = mix(topColor, p2Top, smoothstep(0.2, 0.4, p));
+    topColor = mix(topColor, p3Top, smoothstep(0.4, 0.6, p));
+    topColor = mix(topColor, p4Top, smoothstep(0.6, 0.8, p));
+    topColor = mix(topColor, p5Top, smoothstep(0.8, 1.0, p));
+
+    vec3 bottomColor = p0Bot;
+    bottomColor = mix(bottomColor, p1Bot, smoothstep(0.0, 0.2, p));
+    bottomColor = mix(bottomColor, p2Bot, smoothstep(0.2, 0.4, p));
+    bottomColor = mix(bottomColor, p3Bot, smoothstep(0.4, 0.6, p));
+    bottomColor = mix(bottomColor, p4Bot, smoothstep(0.6, 0.8, p));
+    bottomColor = mix(bottomColor, p5Bot, smoothstep(0.8, 1.0, p));
+
+    // Smooth vertical + subtle radial ombré blend across screen
+    float ombreY = clamp(vScreenUv.y, 0.0, 1.0);
+    float radialCenter = 1.0 - clamp(length(vScreenUv - vec2(0.5, 0.45)) * 1.15, 0.0, 1.0);
+    vec3 col = mix(bottomColor, topColor, smoothstep(0.05, 0.95, ombreY));
+    col = mix(col, topColor * 1.14, radialCenter * 0.22);
 
     float mist = sin(lon * 2.0 + uTime * 0.12) * cos(lat * 3.0 - uProgress * 2.5);
-    float plumMistMask = smoothstep(-0.25, 0.85, mist) * 0.22;
+    float mistMask = smoothstep(-0.25, 0.85, mist) * 0.18;
+    col = mix(col, topColor * 1.18, mistMask);
 
-    vec3 baseLow = mix(pageTint, plumDark, 0.32);
-    vec3 baseHigh = mix(pageTint, rubyMid, 0.22);
-    vec3 col = mix(baseLow, baseHigh, smoothstep(-0.65, 0.65, vDir.y));
-    col = mix(col, warmCrimson, plumMistMask);
-
+    // Harmonious seigaiha arc tinting so concentric arcs stay crisp on every page color
     float rings = seigaihaLayer(tile);
-    vec3 arcCol = mix(arcRose, arcMagenta, 0.45 + 0.35 * sin(lat * 2.5 + uTime * 0.14));
-    col = mix(col, arcCol, rings * 0.62);
+    vec3 arcLuminous = topColor * 1.52 + vec3(0.075, 0.045, 0.055);
+    vec3 arcGoldTint = mix(arcLuminous, gold, 0.22);
+    vec3 arcCol = mix(arcLuminous, arcGoldTint, 0.45 + 0.35 * sin(lat * 2.5 + uTime * 0.14));
+    col = mix(col, arcCol, rings * 0.60);
 
     // Delicate gold/warm rim highlight only on hover or transition wave motion
     float hoverProx = exp(-length(vec2(lon * 0.6, lat) - uMouse * vec2(0.8, 0.45)) * 2.6);
     float motionRim = clamp(hoverProx * uHover * 0.65 + uVelocity * 0.75, 0.0, 1.0);
     col += gold * rings * motionRim * 0.22;
 
-    float horizonGlow = exp(-abs(vDir.y) * 3.2) * 0.10;
-    col += arcRose * horizonGlow;
+    float horizonGlow = exp(-abs(vDir.y) * 3.2) * 0.09;
+    col += arcLuminous * horizonGlow;
 
-    float vignette = smoothstep(1.18, 0.25, abs(vDir.y));
-    col *= mix(0.76, 1.0, vignette);
+    float vignette = smoothstep(1.22, 0.25, abs(vDir.y));
+    col *= mix(0.80, 1.0, vignette);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -198,17 +227,22 @@ export const SeigaihaWebGLCanvas = forwardRef<
   SeigaihaWebGLHandle,
   SeigaihaWebGLCanvasProps
 >(function SeigaihaWebGLCanvas(
-  { sceneStateRef, reducedMotion, onContextLostChange },
+  { sceneStateRef, reducedMotion, introDone, onContextLostChange },
   ref
 ) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderFnRef = useRef<((timeSec: number) => void) | null>(null);
   const reducedMotionRef = useRef<boolean>(reducedMotion);
+  const introDoneRef = useRef<boolean>(introDone);
   const contextLostCallbackRef = useRef(onContextLostChange);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
   }, [reducedMotion]);
+
+  useEffect(() => {
+    introDoneRef.current = introDone;
+  }, [introDone]);
 
   useEffect(() => {
     contextLostCallbackRef.current = onContextLostChange;
@@ -470,15 +504,19 @@ export const SeigaihaWebGLCanvas = forwardRef<
     let smoothMouseY = 0;
     let smoothProgress = clamp(sceneStateRef.current.pageProgress, 0, 1);
     let smoothVelocity = 0;
+    let introArrival = reducedMotionRef.current || introDoneRef.current ? 1 : 0;
+    let introArrivalStartSec: number | null =
+      reducedMotionRef.current || introDoneRef.current ? 0 : null;
 
     const moodColors = [
-      new THREE.Color(0x540228), // 0.00 Gate: Deep Wine-Crimson Plum
-      new THREE.Color(0x5e0629), // 0.25 Transition: Warm Crimson
-      new THREE.Color(0x630530), // 0.50 Manifesto: Rich Ruby-Burgundy
-      new THREE.Color(0x4b0224), // 0.75 Transition: Deep Plum-Burgundy
-      new THREE.Color(0x430220), // 1.00 Coming Soon: Deep Wine-Plum
+      new THREE.Color(0x470121), // 0.00 Presents: Deep Wine-Crimson
+      new THREE.Color(0x57052d), // 0.20 Gate: Royal Plum-Burgundy
+      new THREE.Color(0x113a25), // 0.40 Manifesto: Deep Forest-Emerald
+      new THREE.Color(0x633105), // 0.60 IEEE SB: Burnished Amber-Bronze
+      new THREE.Color(0x1c0f36), // 0.80 Collaborations: Midnight Indigo-Plum
+      new THREE.Color(0x320118), // 1.00 Invocation: Velvet Crimson-Noir
     ];
-    const activeMoodColor = new THREE.Color(0x540228);
+    const activeMoodColor = new THREE.Color(0x470121);
 
     const renderFrame = (timeSec: number): void => {
       if (!renderer || isContextLost) return;
@@ -486,6 +524,19 @@ export const SeigaihaWebGLCanvas = forwardRef<
       const { pageProgress, mouseX, mouseY } = sceneStateRef.current;
       const targetProgress = clamp(pageProgress, 0, 1);
       const isReduced = reducedMotionRef.current;
+
+      if (isReduced) {
+        introArrival = 1;
+      } else if (introDoneRef.current) {
+        if (introArrivalStartSec === null) {
+          introArrivalStartSec = timeSec;
+        }
+        const elapsed = Math.max(0, timeSec - introArrivalStartSec);
+        const linear = clamp(elapsed / 1.45, 0, 1);
+        introArrival = 1 - Math.pow(1 - linear, 3);
+      } else {
+        introArrival = 0;
+      }
 
       if (isReduced || Math.abs(targetProgress - smoothProgress) < 0.0004) {
         smoothProgress = targetProgress;
@@ -506,14 +557,17 @@ export const SeigaihaWebGLCanvas = forwardRef<
         smoothMouseY += (clamp(mouseY, -1, 1) - smoothMouseY) * 0.045;
       }
 
-      const parallaxScale = isReduced ? 0 : 1;
+      const parallaxScale = isReduced ? 0 : introArrival;
       const isCompactAspect = camera.aspect < 0.85;
       const parallaxAmpX = isCompactAspect ? 0.9 : 1.7;
-      const baseZ = lerp(42, -32, smoothProgress);
+      const arrivalZOffset = isReduced ? 0 : (1 - introArrival) * 14;
+      const baseZ = lerp(42, -32, smoothProgress) + arrivalZOffset;
       const camX = smoothMouseX * parallaxAmpX * parallaxScale;
       const camY = smoothMouseY * 1.15 * parallaxScale;
 
-      camera.fov = isReduced ? 52 : 52 + smoothVelocity * 5.2;
+      camera.fov = isReduced
+        ? 52
+        : 52 + (1 - introArrival) * 6 + smoothVelocity * 5.2;
       camera.updateProjectionMatrix();
       camera.position.set(camX, camY, baseZ);
       camera.lookAt(camX * 0.25, camY * 0.25, baseZ - 26);
@@ -532,9 +586,9 @@ export const SeigaihaWebGLCanvas = forwardRef<
         ? 0
         : clamp(smoothVelocity, 0, 1);
 
-      // Sync fog & scene background subtly to current page mood
-      const scaledMood = clamp(smoothProgress, 0, 1) * 4;
-      const moodIdx = Math.min(3, Math.floor(scaledMood));
+      // Sync fog & scene background subtly to current page mood across 6 stops (0..1)
+      const scaledMood = clamp(smoothProgress, 0, 1) * 5;
+      const moodIdx = Math.min(4, Math.floor(scaledMood));
       const moodFrac = scaledMood - moodIdx;
       activeMoodColor
         .copy(moodColors[moodIdx])

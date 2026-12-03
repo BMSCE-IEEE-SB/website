@@ -17,11 +17,14 @@ export interface IeeeWeekEvent {
   organisingClub: string;
   collaboratingClubs: string[];
   image?: string;
+  posterUrl?: string;
   title: string;
   time: string;
   venue: string;
   meta: string;
   feeInr: number;
+  minTeamSize?: number;
+  maxTeamSize?: number;
   summary: string;
   description: string;
   highlights: string[];
@@ -36,7 +39,7 @@ export interface IeeeWeekDaySchedule {
 }
 
 export interface IeeeWeekChapter {
-  index: 0 | 1 | 2 | 3 | 4;
+  index: 0 | 1 | 2 | 3 | 4 | 5;
   id: string;
   shortLabel: string;
   label: string;
@@ -74,17 +77,40 @@ export interface IeeeWeekInvocation {
   closingNote: string;
 }
 
+export type IeeeWeekYearOfStudy =
+  | '1st year'
+  | '2nd Year'
+  | '3rd year'
+  | '4th year';
+
+export const IEEE_WEEK_YEAR_OPTIONS: readonly IeeeWeekYearOfStudy[] = [
+  '1st year',
+  '2nd Year',
+  '3rd year',
+  '4th year',
+];
+
 export interface IeeeWeekParticipantProfile {
   fullName: string;
   email: string;
   usnOrAffiliation: string;
   phone: string;
   ieeeMemberId: string;
+  department?: string;
+  yearOfStudy?: IeeeWeekYearOfStudy | '';
+}
+
+export interface IeeeWeekTeamMember extends IeeeWeekParticipantProfile {
+  department: string;
+  yearOfStudy: IeeeWeekYearOfStudy | '';
+  isIeeeMember: boolean;
 }
 
 export interface IeeeWeekEventRegistration extends IeeeWeekParticipantProfile {
   passCode: string;
   eventId: string;
+  teamSize: number;
+  members: IeeeWeekTeamMember[];
   amountInr: number;
   utrReference: string;
   submittedAt: string;
@@ -103,32 +129,38 @@ export const IEEE_WEEK_META: IeeeWeekMeta = {
 export const IEEE_WEEK_CHAPTERS: IeeeWeekChapter[] = [
   {
     index: 0,
-    id: 'gate',
-    shortLabel: '00 · Gate',
-    label: 'Hero',
+    id: 'presents',
+    shortLabel: '00 · Presents',
+    label: 'Presents',
   },
   {
     index: 1,
-    id: 'manifesto',
-    shortLabel: '01 · Manifesto',
-    label: 'Manifesto',
+    id: 'gate',
+    shortLabel: '01 · Gate',
+    label: 'IEEE Week',
   },
   {
     index: 2,
-    id: 'ieee-sb',
-    shortLabel: '02 · IEEE SB',
-    label: 'IEEE SB',
+    id: 'manifesto',
+    shortLabel: '02 · Manifesto',
+    label: 'Manifesto',
   },
   {
     index: 3,
-    id: 'collaborations',
-    shortLabel: '03 · Collaborations',
-    label: 'Collaborations',
+    id: 'ieee-sb',
+    shortLabel: '03 · IEEE SB',
+    label: 'IEEE SB',
   },
   {
     index: 4,
+    id: 'collaborations',
+    shortLabel: '04 · Collaborations',
+    label: 'Collaborations',
+  },
+  {
+    index: 5,
     id: 'invocation',
-    shortLabel: '04 · Invocation',
+    shortLabel: '05 · Invocation',
     label: 'Invocation',
   },
 ];

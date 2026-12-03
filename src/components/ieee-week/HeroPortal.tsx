@@ -8,6 +8,13 @@ import React, {
   useRef,
 } from 'react';
 import { IEEE_WEEK_META, type IeeeWeekSceneState } from '@/data/ieee-week';
+import {
+  createWaveEngineState,
+  renderInteractiveWaves,
+  resizeWaveEngineState,
+  type PointerState,
+  type WaveEngineState,
+} from './heroWaveCanvas';
 
 export interface HeroPortalHandle {
   syncFrame: (timeSec: number) => void;
@@ -16,6 +23,8 @@ export interface HeroPortalHandle {
 export interface HeroPortalProps {
   sceneStateRef: React.MutableRefObject<IeeeWeekSceneState>;
   reducedMotion: boolean;
+  introDone: boolean;
+  isActive?: boolean;
   onEnterClick?: () => void;
   onExploreEventsClick?: () => void;
 }
@@ -205,15 +214,34 @@ function ScrollCornerFretwork({ corner }: { corner: 'tl' | 'tr' | 'bl' | 'br' })
   );
 }
 
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+interface FloatingCloudPhysics {
+  dx: number;
+  dy: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  glow: number;
+  phase: number;
+  lastTransform: string;
+  lastGlow: string;
+}
+
 function HeroLineCloud({
   variant,
   className,
+  svgRef,
+  glowRef,
 }: {
   variant: 'a' | 'b';
   className: string;
+  svgRef?: React.Ref<SVGSVGElement>;
+  glowRef?: React.Ref<SVGPathElement>;
 }) {
   return (
     <svg
+      ref={svgRef}
       viewBox="0 0 180 96"
       className={`hero-line-cloud ${className}`}
       aria-hidden="true"
@@ -226,6 +254,14 @@ function HeroLineCloud({
           strokeLinecap="round"
           strokeLinejoin="round"
         >
+          <path
+            ref={glowRef}
+            d="M 14 66 C 14 55 25 49 36 52 C 39 39 54 32 67 38 C 74 22 98 18 112 31 C 124 27 138 35 139 48 C 151 47 164 54 164 64 C 164 73 153 79 140 77 L 30 77 C 19 77 14 72 14 66 Z"
+            fill="none"
+            stroke="#f9eed3"
+            strokeWidth="7"
+            opacity="0"
+          />
           <path
             d="M 14 66 C 14 55 25 49 36 52 C 39 39 54 32 67 38 C 74 22 98 18 112 31 C 124 27 138 35 139 48 C 151 47 164 54 164 64 C 164 73 153 79 140 77 L 30 77 C 19 77 14 72 14 66 Z"
             strokeWidth="1.5"
@@ -261,6 +297,14 @@ function HeroLineCloud({
           strokeLinejoin="round"
         >
           <path
+            ref={glowRef}
+            d="M 16 62 C 18 51 31 47 41 52 C 47 35 68 30 82 40 C 92 26 116 26 127 42 C 140 40 156 48 158 60 C 160 70 148 76 135 74 L 33 74 C 21 74 14 69 16 62 Z"
+            fill="none"
+            stroke="#f9eed3"
+            strokeWidth="7"
+            opacity="0"
+          />
+          <path
             d="M 16 62 C 18 51 31 47 41 52 C 47 35 68 30 82 40 C 92 26 116 26 127 42 C 140 40 156 48 158 60 C 160 70 148 76 135 74 L 33 74 C 21 74 14 69 16 62 Z"
             strokeWidth="1.45"
             strokeOpacity="0.58"
@@ -285,132 +329,31 @@ function HeroLineCloud({
   );
 }
 
-function HeroBottomCloudRack() {
-  return (
-    <svg
-      className="hero-bottom-clouds-svg"
-      viewBox="0 0 1440 220"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        <linearGradient id="hero-cloud-rack-green-deep" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#1c5135" />
-          <stop offset="55%" stopColor="#113d27" />
-          <stop offset="100%" stopColor="#092416" />
-        </linearGradient>
-        <linearGradient id="hero-cloud-rack-green-mid" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#236443" />
-          <stop offset="65%" stopColor="#113d27" />
-          <stop offset="100%" stopColor="#0b2819" />
-        </linearGradient>
-        <linearGradient id="hero-cloud-rack-amber" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#ffd76e" />
-          <stop offset="48%" stopColor="#f6b32b" />
-          <stop offset="100%" stopColor="#c47812" />
-        </linearGradient>
-        <linearGradient id="hero-cloud-rack-amber-warm" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#f6b32b" />
-          <stop offset="60%" stopColor="#d99326" />
-          <stop offset="100%" stopColor="#9c580a" />
-        </linearGradient>
-      </defs>
-
-      {/* Back deep forest green swirling cloud mounds rising from corners */}
-      <path
-        d="M -20 112 C 30 92 86 110 118 142 C 155 112 222 118 256 154 C 302 126 368 134 406 168 C 460 148 532 158 584 182 C 650 166 735 170 806 184 C 864 156 942 152 998 174 C 1044 134 1124 128 1176 156 C 1218 108 1304 94 1364 126 C 1396 86 1435 82 1464 98 L 1464 226 L -20 226 Z"
-        fill="url(#hero-cloud-rack-green-deep)"
-        stroke="#d99326"
-        strokeWidth="2.2"
-        strokeOpacity="0.88"
-      />
-
-      {/* Mid-layer forest green billows with golden-amber rim */}
-      <path
-        d="M -16 146 C 42 122 108 134 148 168 C 194 138 264 146 306 178 C 362 158 430 168 480 194 C 556 178 648 184 720 198 C 792 178 882 178 946 192 C 1004 154 1086 148 1140 176 C 1192 132 1278 122 1336 152 C 1380 118 1424 118 1460 134 L 1460 226 L -16 226 Z"
-        fill="url(#hero-cloud-rack-green-mid)"
-        stroke="#f6b32b"
-        strokeWidth="1.9"
-        strokeOpacity="0.82"
-      />
-
-      {/* Left corner & left-flank warm golden amber cloud puffs */}
-      <g stroke="#7a4208" strokeWidth="1.6" strokeLinejoin="round">
-        <path
-          d="M -18 164 C 12 138 58 144 74 170 C 98 152 136 156 152 180 C 176 164 214 170 228 194 C 254 182 288 190 298 214 L -18 224 Z"
-          fill="url(#hero-cloud-rack-amber)"
-        />
-        <path
-          d="M 284 188 C 308 164 352 162 374 184 C 398 168 434 174 446 196 C 470 186 496 194 506 216 L 268 224 Z"
-          fill="url(#hero-cloud-rack-amber-warm)"
-        />
-      </g>
-
-      {/* Right corner & right-flank warm golden amber cloud puffs */}
-      <g stroke="#7a4208" strokeWidth="1.6" strokeLinejoin="round">
-        <path
-          d="M 936 216 C 952 188 988 182 1014 196 C 1034 166 1082 162 1108 186 C 1134 158 1184 158 1208 184 C 1236 144 1296 138 1332 166 C 1364 134 1422 132 1460 156 L 1460 224 L 936 224 Z"
-          fill="url(#hero-cloud-rack-amber)"
-        />
-        <path
-          d="M 1168 202 C 1196 176 1244 174 1268 196 C 1296 170 1344 174 1366 198 C 1396 176 1434 180 1456 202 L 1460 226 L 1152 226 Z"
-          fill="url(#hero-cloud-rack-amber-warm)"
-        />
-      </g>
-
-      {/* Center low rippling golden-amber & spruce bridge */}
-      <path
-        d="M 488 206 C 542 186 604 188 648 204 C 696 186 756 188 802 204 C 848 188 908 188 954 206 L 954 226 L 488 226 Z"
-        fill="url(#hero-cloud-rack-amber-warm)"
-        stroke="#7a4208"
-        strokeWidth="1.5"
-      />
-
-      {/* Fine East-Asian spiral curl linework inside the amber clouds */}
-      <g
-        fill="none"
-        stroke="#7a4208"
-        strokeWidth="1.55"
-        strokeLinecap="round"
-        strokeOpacity="0.82"
-      >
-        <path d="M 38 184 C 38 172 56 170 62 179 C 66 186 58 194 50 190 C 46 188 47 182 52 181" />
-        <path d="M 118 190 C 120 179 136 178 142 186 C 146 193 138 200 131 197" />
-        <path d="M 192 198 C 195 188 210 188 214 196 C 217 202 210 207 204 204" />
-        <path d="M 332 196 C 335 184 352 183 358 192 C 362 199 354 206 347 203" />
-        <path d="M 1054 198 C 1058 186 1076 185 1082 194 C 1086 201 1078 208 1071 205" />
-        <path d="M 1158 194 C 1162 182 1180 181 1186 190 C 1190 197 1182 204 1175 201" />
-        <path d="M 1270 186 C 1272 173 1292 171 1298 181 C 1303 189 1294 197 1286 193 C 1281 190 1282 184 1287 183" />
-        <path d="M 1378 182 C 1382 170 1400 170 1405 179 C 1409 186 1401 193 1394 190" />
-      </g>
-
-      {/* Subtle golden highlight wisps along forest-green crests */}
-      <g
-        fill="none"
-        stroke="#ffe794"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        strokeOpacity="0.45"
-      >
-        <path d="M 24 116 C 62 104 94 118 112 134" />
-        <path d="M 164 124 C 198 114 228 124 248 142" />
-        <path d="M 1210 118 C 1248 102 1294 102 1326 122" />
-        <path d="M 1372 102 C 1398 88 1426 88 1446 98" />
-      </g>
-    </svg>
-  );
-}
-
 export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
   function HeroPortal(
-    { sceneStateRef, reducedMotion, onEnterClick, onExploreEventsClick },
+    {
+      sceneStateRef,
+      reducedMotion,
+      introDone,
+      isActive = true,
+      onEnterClick,
+      onExploreEventsClick,
+    },
     ref
   ) {
     const portalRef = useRef<HTMLDivElement | null>(null);
     const heroSectionRef = useRef<HTMLElement | null>(null);
     const backdropRef = useRef<HTMLDivElement | null>(null);
     const cloudsLayerRef = useRef<HTMLDivElement | null>(null);
+    const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+    const cloudTlRef = useRef<SVGSVGElement | null>(null);
+    const cloudTlGlowRef = useRef<SVGPathElement | null>(null);
+    const cloudTrRef = useRef<SVGSVGElement | null>(null);
+    const cloudTrGlowRef = useRef<SVGPathElement | null>(null);
+    const cloudMlRef = useRef<SVGSVGElement | null>(null);
+    const cloudMlGlowRef = useRef<SVGPathElement | null>(null);
+    const cloudMrRef = useRef<SVGSVGElement | null>(null);
+    const cloudMrGlowRef = useRef<SVGPathElement | null>(null);
     const dustCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const frameRef = useRef<HTMLDivElement | null>(null);
     const contentRef = useRef<HTMLDivElement | null>(null);
@@ -449,6 +392,8 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
     useEffect(() => {
       const dustCanvas = dustCanvasRef.current;
       const dustCtx = dustCanvas ? dustCanvas.getContext('2d') : null;
+      const waveCanvas = waveCanvasRef.current;
+      const waveCtx = waveCanvas ? waveCanvas.getContext('2d', { alpha: true }) : null;
       const particles: DustParticle[] = [];
       const PARTICLE_COUNT = 14;
 
@@ -456,41 +401,101 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
       let height = 0;
       let lastTimeSec = 0;
       let hasSeededParticles = false;
+      let lastWaveTimeSec = 0;
+      let hasDrawnStaticWave = false;
 
-      const resizeDustCanvas = (): void => {
-        if (!dustCanvas) return;
-        width = dustCanvas.width = Math.max(
-          1,
-          dustCanvas.clientWidth || window.innerWidth
-        );
-        height = dustCanvas.height = Math.max(
-          1,
-          dustCanvas.clientHeight || window.innerHeight
-        );
+      const pointerState: PointerState = {
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        normX: 0,
+        normY: 0,
+      };
+      let lastPointerTimeMs = 0;
 
-        if (!hasSeededParticles) {
-          hasSeededParticles = true;
-          for (let i = 0; i < PARTICLE_COUNT; i++) {
-            particles.push({
-              x: Math.random() * width,
-              y: Math.random() * height,
-              r: 0.9 + Math.random() * 2.1,
-              vx: (Math.random() - 0.5) * 0.14,
-              vy: -0.09 - Math.random() * 0.18,
-              phase: Math.random() * Math.PI * 2,
-              alpha: 0.18 + Math.random() * 0.42,
-            });
+      let waveState: WaveEngineState | null =
+        waveCanvas && waveCtx
+          ? createWaveEngineState(
+              Math.max(1, window.innerWidth),
+              Math.max(1, window.innerHeight)
+            )
+          : null;
+
+      const floatingCloudStates: Record<'tl' | 'tr' | 'ml' | 'mr', FloatingCloudPhysics> = {
+        tl: { dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, glow: 0, phase: 0.4, lastTransform: '', lastGlow: '' },
+        tr: { dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, glow: 0, phase: 2.3, lastTransform: '', lastGlow: '' },
+        ml: { dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, glow: 0, phase: 1.4, lastTransform: '', lastGlow: '' },
+        mr: { dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, glow: 0, phase: 3.1, lastTransform: '', lastGlow: '' },
+      };
+
+      const resizeCanvases = (): void => {
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+
+        if (dustCanvas) {
+          width = dustCanvas.width = Math.max(1, dustCanvas.clientWidth || vw);
+          height = dustCanvas.height = Math.max(1, dustCanvas.clientHeight || vh);
+
+          if (!hasSeededParticles) {
+            hasSeededParticles = true;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+              particles.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 0.9 + Math.random() * 2.1,
+                vx: (Math.random() - 0.5) * 0.14,
+                vy: -0.09 - Math.random() * 0.18,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.18 + Math.random() * 0.42,
+              });
+            }
           }
+        }
+
+        if (waveCanvas && waveState) {
+          waveState = resizeWaveEngineState(waveState, waveCanvas, vw, vh);
+          hasDrawnStaticWave = false;
         }
       };
 
-      resizeDustCanvas();
-      window.addEventListener('resize', resizeDustCanvas, { passive: true });
+      resizeCanvases();
+      window.addEventListener('resize', resizeCanvases, { passive: true });
+
+      const handlePointerMove = (e: PointerEvent): void => {
+        if (reducedMotionRef.current) return;
+        const now = performance.now();
+        const dtMs = lastPointerTimeMs > 0 ? Math.max(4, now - lastPointerTimeMs) : 16;
+        const dtSec = dtMs * 0.001;
+        const nx = e.clientX;
+        const ny = e.clientY;
+        if (pointerState.active) {
+          pointerState.vx = clamp((nx - pointerState.x) / dtSec, -1400, 1400);
+          pointerState.vy = clamp((ny - pointerState.y) / dtSec, -1400, 1400);
+        }
+        pointerState.x = nx;
+        pointerState.y = ny;
+        pointerState.normX = (nx / Math.max(1, window.innerWidth) - 0.5) * 2;
+        pointerState.normY = (ny / Math.max(1, window.innerHeight) - 0.5) * 2;
+        pointerState.active = true;
+        lastPointerTimeMs = now;
+      };
+
+      const handlePointerLeave = (): void => {
+        pointerState.active = false;
+        pointerState.vx = 0;
+        pointerState.vy = 0;
+      };
+
+      window.addEventListener('pointermove', handlePointerMove, { passive: true });
+      window.addEventListener('pointerleave', handlePointerLeave, { passive: true });
 
       let resizeObserver: ResizeObserver | null = null;
-      if (dustCanvas && typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(resizeDustCanvas);
-        resizeObserver.observe(dustCanvas);
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(resizeCanvases);
+        if (dustCanvas) resizeObserver.observe(dustCanvas);
+        if (waveCanvas) resizeObserver.observe(waveCanvas);
       }
 
       const drawDustFrame = (timeSec: number, backdropOpacity: number): void => {
@@ -598,10 +603,120 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
         }
 
         drawDustFrame(timeSec, backdropOpacity);
+
+        // Update floating line-art clouds + interactive bottom-rack wave canvas
+        const dt =
+          lastWaveTimeSec === 0
+            ? 0.016
+            : clamp(timeSec - lastWaveTimeSec, 0.001, 0.05);
+        lastWaveTimeSec = timeSec;
+
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        const isMob = vw < 768;
+        const cloudSpecs: Array<{
+          key: 'tl' | 'tr' | 'ml' | 'mr';
+          el: SVGSVGElement | null;
+          glowEl: SVGPathElement | null;
+          ax: number;
+          ay: number;
+          dir: number;
+        }> = [
+          { key: 'tl', el: cloudTlRef.current, glowEl: cloudTlGlowRef.current, ax: vw * 0.14, ay: vh * 0.15, dir: 1 },
+          { key: 'tr', el: cloudTrRef.current, glowEl: cloudTrGlowRef.current, ax: vw * 0.86, ay: vh * 0.17, dir: -1 },
+          { key: 'ml', el: cloudMlRef.current, glowEl: cloudMlGlowRef.current, ax: vw * 0.1, ay: vh * 0.45, dir: 1 },
+          { key: 'mr', el: cloudMrRef.current, glowEl: cloudMrGlowRef.current, ax: vw * 0.9, ay: vh * 0.41, dir: -1 },
+        ];
+
+        for (let i = 0; i < cloudSpecs.length; i++) {
+          const spec = cloudSpecs[i];
+          if (!spec.el) continue;
+          const st = floatingCloudStates[spec.key];
+          if (isReduced) {
+            if (st.lastTransform !== '') {
+              spec.el.style.transform = '';
+              st.lastTransform = '';
+            }
+            if (spec.glowEl && st.lastGlow !== '0') {
+              spec.glowEl.setAttribute('opacity', '0');
+              st.lastGlow = '0';
+            }
+            continue;
+          }
+
+          let tx = pointerState.normX * 16 + Math.sin(timeSec * 0.85 + st.phase) * 7 * spec.dir;
+          let ty = pointerState.normY * 11 + Math.cos(timeSec * 0.7 + st.phase) * 5;
+          let tGlow = 0;
+
+          if (pointerState.active) {
+            const dx = spec.ax + st.dx - pointerState.x;
+            const dy = spec.ay + st.dy - pointerState.y;
+            const dist = Math.hypot(dx, dy);
+            const radius = isMob ? 190 : 290;
+            if (dist < radius && dist > 0.1) {
+              const f = Math.pow(1 - dist / radius, 1.35);
+              tx += (dx / dist) * f * 48 + clamp(pointerState.vx * 0.04, -26, 26) * f;
+              ty += (dy / dist) * f * 32 + clamp(pointerState.vy * 0.03, -18, 18) * f;
+              tGlow = f;
+            }
+          }
+
+          st.vx += ((tx - st.dx) * 24 - st.vx * 5.2) * dt;
+          st.vy += ((ty - st.dy) * 24 - st.vy * 5.2) * dt;
+          st.dx += st.vx * dt;
+          st.dy += st.vy * dt;
+          st.rot = lerp(st.rot, clamp(st.vx * 0.075, -10, 10), 1 - Math.exp(-8 * dt));
+          st.glow = lerp(st.glow, tGlow, 1 - Math.exp(-8 * dt));
+
+          const tr = `translate3d(${st.dx.toFixed(1)}px, ${st.dy.toFixed(1)}px, 0) rotate(${st.rot.toFixed(2)}deg)`;
+          if (tr !== st.lastTransform) {
+            spec.el.style.transform = tr;
+            st.lastTransform = tr;
+          }
+          if (spec.glowEl) {
+            const gOp = st.glow > 0.03 ? (st.glow * 0.55).toFixed(2) : '0';
+            if (gOp !== st.lastGlow) {
+              spec.glowEl.setAttribute('opacity', gOp);
+              st.lastGlow = gOp;
+            }
+          }
+        }
+
+        if (waveCtx && waveState && backdropOpacity > 0.01) {
+          if (!isReduced || !hasDrawnStaticWave) {
+            renderInteractiveWaves(waveCtx, waveState, timeSec, dt, pointerState, isReduced);
+            if (isReduced) {
+              hasDrawnStaticWave = true;
+            }
+          }
+        }
       };
 
       syncFnRef.current = syncFrame;
       syncFrame(0);
+
+      return () => {
+        syncFnRef.current = null;
+        window.removeEventListener('resize', resizeCanvases);
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerleave', handlePointerLeave);
+        resizeObserver?.disconnect();
+      };
+    }, [sceneStateRef]);
+
+    useEffect(() => {
+      const heroEl = heroSectionRef.current;
+      if (!heroEl) return;
+
+      if (!introDone || !isActive) {
+        heroEl.classList.remove('visible');
+        return;
+      }
+
+      if (reducedMotionRef.current) {
+        heroEl.classList.add('visible');
+        return;
+      }
 
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
@@ -611,13 +726,10 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
       });
 
       return () => {
-        syncFnRef.current = null;
         cancelAnimationFrame(raf1);
         cancelAnimationFrame(raf2);
-        window.removeEventListener('resize', resizeDustCanvas);
-        resizeObserver?.disconnect();
       };
-    }, [sceneStateRef]);
+    }, [introDone, isActive]);
 
     return (
       <div id="hero-portal" ref={portalRef}>
@@ -628,12 +740,36 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
           aria-hidden="true"
         >
           <div className="hero-clouds-layer" ref={cloudsLayerRef}>
-            <HeroLineCloud variant="a" className="hero-line-cloud--tl" />
-            <HeroLineCloud variant="b" className="hero-line-cloud--tr" />
-            <HeroLineCloud variant="b" className="hero-line-cloud--ml" />
-            <HeroLineCloud variant="a" className="hero-line-cloud--mr" />
-            <div className="hero-bottom-clouds">
-              <HeroBottomCloudRack />
+            <HeroLineCloud
+              variant="a"
+              className="hero-line-cloud--tl"
+              svgRef={cloudTlRef}
+              glowRef={cloudTlGlowRef}
+            />
+            <HeroLineCloud
+              variant="b"
+              className="hero-line-cloud--tr"
+              svgRef={cloudTrRef}
+              glowRef={cloudTrGlowRef}
+            />
+            <HeroLineCloud
+              variant="b"
+              className="hero-line-cloud--ml"
+              svgRef={cloudMlRef}
+              glowRef={cloudMlGlowRef}
+            />
+            <HeroLineCloud
+              variant="a"
+              className="hero-line-cloud--mr"
+              svgRef={cloudMrRef}
+              glowRef={cloudMrGlowRef}
+            />
+            <div className="hero-bottom-waves">
+              <canvas
+                ref={waveCanvasRef}
+                className="hero-bottom-wave-canvas"
+                aria-hidden="true"
+              />
             </div>
           </div>
         </div>
@@ -805,6 +941,7 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
                   <ScrollCornerFretwork corner="tr" />
                   <ScrollCornerFretwork corner="bl" />
                   <ScrollCornerFretwork corner="br" />
+                  <div className="hero-scroll-sheen" aria-hidden="true" />
                   <p className="hero-theme ink-bleed" id="hero-theme">
                     {IEEE_WEEK_META.theme}
                   </p>
@@ -843,7 +980,7 @@ export const HeroPortal = forwardRef<HeroPortalHandle, HeroPortalProps>(
               </span>
             </div>
 
-            <div className="mt-4 flex justify-center">
+            <div className="mt-3 flex justify-center">
               <button
                 type="button"
                 onClick={onExploreEventsClick ?? onEnterClick}

@@ -99,6 +99,8 @@ export default function EventPageClient({ event }: { event: IeeeWeekEvent }) {
         usnOrAffiliation: registration.usnOrAffiliation,
         phone: registration.phone,
         ieeeMemberId: registration.ieeeMemberId,
+        department: registration.department,
+        yearOfStudy: registration.yearOfStudy,
       },
     };
     if (typeof window !== 'undefined') {
@@ -243,12 +245,38 @@ export default function EventPageClient({ event }: { event: IeeeWeekEvent }) {
                     <p className="flex items-center gap-2 font-semibold text-[#F6B32B]">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       Pass Confirmed ({existingRegistration.passCode})
+                      {existingRegistration.teamSize > 1 &&
+                        ` · Team of ${existingRegistration.teamSize}`}
                     </p>
                     <p className="text-[#F9EED3]/85">
-                      Participant: {existingRegistration.fullName} (
+                      Lead: {existingRegistration.fullName} (
                       {existingRegistration.usnOrAffiliation}) &middot; UTR:{' '}
                       {existingRegistration.utrReference}
                     </p>
+                    {existingRegistration.members &&
+                      existingRegistration.members.length > 0 && (
+                        <ul className="mt-2 space-y-1 border-t border-[#F6B32B]/25 pt-2 text-xs text-[#F9EED3]/85">
+                          {existingRegistration.members.map((m, idx) => (
+                            <li
+                              key={idx}
+                              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5"
+                            >
+                              <span>
+                                {idx + 1}. {m.fullName} ({m.usnOrAffiliation})
+                                {(m.department || m.yearOfStudy) &&
+                                  ` · ${[m.department, m.yearOfStudy].filter(Boolean).join(' · ')}`}
+                              </span>
+                              <span className="text-[#F6B32B]">
+                                {m.isIeeeMember
+                                  ? m.ieeeMemberId
+                                    ? `IEEE · ${m.ieeeMemberId}`
+                                    : 'IEEE Member'
+                                  : 'Non-IEEE'}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                   </div>
                 ) : (
                   <p className="mt-1 text-sm text-[#F9EED3]/90">

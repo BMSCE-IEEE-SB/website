@@ -14,11 +14,25 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/api') ||
     pathname.startsWith('/brand') ||
     pathname.startsWith('/chapter-logos') ||
+    pathname.startsWith('/posters') ||
     pathname.startsWith('/team') ||
     pathname.startsWith('/favicon') ||
     pathname.includes('.')
   ) {
     return NextResponse.next();
+  }
+
+  // Subdomain routing: week.bmsceieee.com (or ieeeweek.bmsceieee.com) -> /ieee-week
+  const hostname = host.split(':')[0].toLowerCase();
+  if (hostname === 'week.bmsceieee.com' || hostname === 'ieeeweek.bmsceieee.com') {
+    if (pathname === '/') {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = '/ieee-week';
+      return NextResponse.rewrite(rewriteUrl);
+    }
+    if (pathname.startsWith('/ieee-week') || pathname.startsWith('/register-week')) {
+      return NextResponse.next();
+    }
   }
 
   // Active registration & membership workflow paths

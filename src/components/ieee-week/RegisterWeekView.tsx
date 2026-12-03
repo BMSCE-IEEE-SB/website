@@ -91,7 +91,10 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
         if (!cancelled) {
           const mapped = list
             .map((item: Record<string, unknown>, idx: number) => mapApiEvent(item, idx))
-            .filter((ev: RegisterableEvent) => Boolean((ev.image || ev.posterSrc || "").trim()));
+            .filter(
+              (ev: RegisterableEvent) =>
+                IS_HACKER_TOWN(ev.title) || Boolean((ev.image || ev.posterSrc || "").trim())
+            );
           setEvents(orderWithHackerTownFirst(mapped));
           if (data?.paymentConfig) {
             setPaymentConfig(data.paymentConfig);
@@ -119,11 +122,210 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
         ? rawPoster.replace("/posters/ieee-week/", "/posters/ieee-week/cropped/")
         : rawPoster;
       const isFeaturedHackerTown = IS_HACKER_TOWN(ev.title);
+      const isMysteryTeaser = isFeaturedHackerTown && !posterUrl;
+
+      if (isMysteryTeaser) {
+        return {
+          id: ev.id,
+          title: ev.title,
+          colSpan: columns >= 2 ? 2 : 1,
+          content: (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                height: "100%",
+                gap: "12px",
+                position: "relative",
+                zIndex: 2,
+              }}
+            >
+              {/* Atmospheric Vault Background */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: "-18px",
+                  borderRadius: "20px",
+                  background:
+                    "radial-gradient(ellipse at 50% 38%, rgba(11, 93, 59, 0.28) 0%, rgba(74, 11, 33, 0.42) 48%, rgba(10, 2, 6, 0.94) 100%)",
+                  backgroundImage:
+                    "radial-gradient(ellipse at 50% 38%, rgba(11, 93, 59, 0.28) 0%, rgba(74, 11, 33, 0.42) 48%, rgba(10, 2, 6, 0.94) 100%), repeating-linear-gradient(0deg, rgba(244, 196, 78, 0.03) 0px, rgba(244, 196, 78, 0.03) 1px, transparent 1px, transparent 18px), repeating-linear-gradient(90deg, rgba(244, 196, 78, 0.025) 0px, rgba(244, 196, 78, 0.025) 1px, transparent 1px, transparent 18px)",
+                  pointerEvents: "none",
+                  zIndex: 0,
+                }}
+              />
+
+              {/* Poster Placeholder: Mysterious Coming Soon Showcase */}
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  position: "relative",
+                  zIndex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: "14px",
+                  background:
+                    "radial-gradient(circle at 50% 50%, rgba(244, 196, 78, 0.08) 0%, rgba(11, 93, 59, 0.08) 38%, rgba(8, 2, 5, 0.78) 100%)",
+                  border: "1px solid rgba(244, 196, 78, 0.24)",
+                  boxShadow:
+                    "inset 0 0 36px rgba(0, 0, 0, 0.7), 0 0 24px rgba(11, 93, 59, 0.16)",
+                  overflow: "hidden",
+                }}
+              >
+                {/* Concentric Encrypted Reticle SVG */}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 240 140"
+                  fill="none"
+                  style={{
+                    position: "absolute",
+                    width: "min(82%, 260px)",
+                    height: "auto",
+                    opacity: 0.38,
+                    pointerEvents: "none",
+                  }}
+                >
+                  <circle
+                    cx="120"
+                    cy="70"
+                    r="54"
+                    stroke="rgba(244, 196, 78, 0.45)"
+                    strokeWidth="0.9"
+                    strokeDasharray="3 5"
+                  />
+                  <circle
+                    cx="120"
+                    cy="70"
+                    r="38"
+                    stroke="rgba(52, 211, 153, 0.42)"
+                    strokeWidth="0.9"
+                    strokeDasharray="12 6"
+                  />
+                  <path
+                    d="M24 70H58M182 70H216M120 8V22M120 118V132"
+                    stroke="rgba(244, 196, 78, 0.38)"
+                    strokeWidth="0.9"
+                  />
+                  <path
+                    d="M120 44L138 70L120 96L102 70L120 44Z"
+                    stroke="rgba(244, 196, 78, 0.32)"
+                    strokeWidth="0.9"
+                  />
+                </svg>
+
+                {/* Corner Brackets */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    top: "10px",
+                    left: "10px",
+                    width: "12px",
+                    height: "12px",
+                    borderTop: "1.5px solid rgba(244, 196, 78, 0.55)",
+                    borderLeft: "1.5px solid rgba(244, 196, 78, 0.55)",
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    top: "10px",
+                    right: "10px",
+                    width: "12px",
+                    height: "12px",
+                    borderTop: "1.5px solid rgba(244, 196, 78, 0.55)",
+                    borderRight: "1.5px solid rgba(244, 196, 78, 0.55)",
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    bottom: "10px",
+                    left: "10px",
+                    width: "12px",
+                    height: "12px",
+                    borderBottom: "1.5px solid rgba(244, 196, 78, 0.55)",
+                    borderLeft: "1.5px solid rgba(244, 196, 78, 0.55)",
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    bottom: "10px",
+                    right: "10px",
+                    width: "12px",
+                    height: "12px",
+                    borderBottom: "1.5px solid rgba(244, 196, 78, 0.55)",
+                    borderRight: "1.5px solid rgba(244, 196, 78, 0.55)",
+                  }}
+                />
+
+                <span
+                  style={{
+                    position: "relative",
+                    zIndex: 2,
+                    padding: "8px 20px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(244, 196, 78, 0.42)",
+                    background: "rgba(12, 3, 7, 0.78)",
+                    backdropFilter: "blur(8px)",
+                    fontFamily: 'var(--font-space-grotesk), "Space Grotesk", sans-serif',
+                    fontSize: columns === 1 ? "12px" : "13px",
+                    fontWeight: 700,
+                    letterSpacing: "0.32em",
+                    textTransform: "uppercase",
+                    color: "#ffe28a",
+                    textShadow: "0 0 18px rgba(244, 196, 78, 0.55)",
+                    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.5)",
+                  }}
+                >
+                  Coming Soon
+                </span>
+              </div>
+
+              {/* Event Name Only */}
+              <div
+                style={{
+                  position: "relative",
+                  zIndex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingBottom: "2px",
+                }}
+              >
+                <h3
+                  style={{
+                    margin: 0,
+                    fontFamily: 'var(--font-cinzel), "Cinzel", Georgia, serif',
+                    fontSize: columns === 1 ? "21px" : "25px",
+                    fontWeight: 700,
+                    letterSpacing: "0.08em",
+                    lineHeight: 1.15,
+                    color: "#f7f0dc",
+                    textShadow: "0 2px 18px rgba(244, 196, 78, 0.28)",
+                    textAlign: "center",
+                  }}
+                >
+                  {ev.title}
+                </h3>
+              </div>
+            </div>
+          ),
+        };
+      }
 
       return {
         id: ev.id,
         title: ev.title,
-        colSpan: columns >= 3 && isFeaturedHackerTown ? 2 : 1,
+        colSpan: columns >= 2 && isFeaturedHackerTown ? 2 : 1,
         content: (
           <div
             style={{
@@ -524,9 +726,10 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
             intro={true}
             onItemClick={(_item, idx) => {
               const target = events[idx];
-              if (target) {
-                router.push(`/register-week/${encodeURIComponent(target.id)}`);
-              }
+              if (!target) return;
+              const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
+              if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
+              router.push(`/register-week/${encodeURIComponent(target.id)}`);
             }}
             style={
               {

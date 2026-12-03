@@ -2826,7 +2826,7 @@
         }, { passive: true });
 
         window.addEventListener('touchmove', (e) => {
-          if (modalOpen || lastTouchY === null) return;
+          if (modalOpen || lastTouchY === null || window.__v3TransitionStarted) return;
           if (!introFinished) {
             finishIntroSequence(false);
             lastTouchY = null;
@@ -2837,7 +2837,7 @@
           updatePointer(e.touches[0].clientX, curY);
           const dy = lastTouchY - curY;
           lastTouchY = curY;
-          targetProgress = clamp(targetProgress + dy * 0.00064, 0, 1);
+          targetProgress = clamp(targetProgress + dy * 0.0014, 0, 1);
         }, { passive: true });
 
         window.addEventListener('touchend', () => { lastTouchY = null; }, { passive: true });

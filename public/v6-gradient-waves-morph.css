@@ -679,8 +679,10 @@
 html.v3-active {
   font-size: calc(min(15px, 2.48756vw));
   height: auto;
-  overflow-y: auto;
+  min-height: 100%;
+  overflow-y: visible;
   overflow-x: clip;
+  touch-action: auto;
   background-color: var(--bg-color);
   color: var(--text-color);
 }
@@ -716,6 +718,7 @@ body.v3-active {
 body.v3-active #v3-experience {
   opacity: 1;
   pointer-events: auto;
+  touch-action: pan-y;
 }
 
 /* =========================================================
@@ -1979,13 +1982,14 @@ body.v3-active.modal-open {
   width: 100%;
   height: 190svh;
   pointer-events: none;
+  touch-action: pan-y;
 }
 
 #morph-sticky-stage {
   position: sticky;
   top: 0;
   left: 0;
-  width: 100vw;
+  width: 100%;
   height: 100svh;
   z-index: 4;
   overflow: hidden;
@@ -2109,6 +2113,7 @@ body.v3-active.modal-open {
   align-items: center;
   justify-content: center;
   padding: clamp(56px, 8svh, 84px) 0 clamp(40px, 6svh, 64px);
+  touch-action: pan-y;
 }
 
 #morph-carousel-layer {

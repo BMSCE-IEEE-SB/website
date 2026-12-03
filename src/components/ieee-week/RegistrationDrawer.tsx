@@ -157,7 +157,9 @@ export default function RegistrationDrawer({
 
   const normalizedEvents = useMemo<NormalizedEvent[]>(() => {
     const source = events ?? [];
-    return source.map((ev, idx) => normalizeEvent(ev, idx));
+    return source
+      .map((ev, idx) => normalizeEvent(ev, idx))
+      .filter((ev) => !(/hacker\s*town/i.test(ev.title) && !ev.image.trim()));
   }, [events]);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);

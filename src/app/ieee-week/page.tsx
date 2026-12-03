@@ -77,7 +77,7 @@ export default function HomePage() {
     const el = document.getElementById("v6-morph-flex-carousel");
     if (el) {
       el.innerHTML = "";
-      el.style.width = "100vw";
+      el.style.width = "100%";
       el.style.height = "clamp(340px, 64vh, 640px)";
       el.style.margin = "0";
       el.style.position = "relative";

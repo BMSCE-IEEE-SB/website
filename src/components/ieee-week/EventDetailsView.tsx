@@ -22,6 +22,7 @@ import RegistrationDrawer, {
 import "./ieee-week.css";
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
+const IS_HACKER_TOWN = (title?: string | null) => /hacker\s*town/i.test(String(title ?? ""));
 
 interface DetailedEvent extends RegisterableEvent {
   category?: string;
@@ -83,6 +84,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
 
   const event = eventIndex >= 0 ? events[eventIndex] : null;
   const generatedPoster = (event?.image || event?.posterSrc || "").trim();
+  const isMysteryHackerTown = Boolean(event && IS_HACKER_TOWN(event.title) && !generatedPoster);
 
   const rawCost = event?.registration_cost as unknown;
   const cost =
@@ -240,6 +242,65 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
             >
               Browse All Events
             </Link>
+          </div>
+        ) : isMysteryHackerTown && event ? (
+          <div
+            style={{
+              maxWidth: "560px",
+              margin: "0 auto",
+              borderRadius: "24px",
+              border: "1px solid rgba(244, 196, 78, 0.3)",
+              background:
+                "radial-gradient(ellipse at 50% 35%, rgba(11, 93, 59, 0.25) 0%, rgba(74, 11, 33, 0.38) 45%, rgba(10, 2, 6, 0.95) 100%)",
+              padding: "28px",
+              textAlign: "center",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            <div
+              style={{
+                width: "100%",
+                aspectRatio: "4 / 5",
+                borderRadius: "16px",
+                border: "1px solid rgba(244, 196, 78, 0.24)",
+                background:
+                  "radial-gradient(circle at 50% 50%, rgba(244, 196, 78, 0.08) 0%, rgba(11, 93, 59, 0.08) 40%, rgba(8, 2, 5, 0.85) 100%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                marginBottom: "22px",
+              }}
+            >
+              <span
+                style={{
+                  padding: "10px 22px",
+                  borderRadius: "999px",
+                  border: "1px solid rgba(244, 196, 78, 0.42)",
+                  background: "rgba(12, 3, 7, 0.82)",
+                  fontFamily: 'var(--font-space-grotesk), "Space Grotesk", sans-serif',
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  letterSpacing: "0.32em",
+                  textTransform: "uppercase",
+                  color: "#ffe28a",
+                  textShadow: "0 0 18px rgba(244, 196, 78, 0.55)",
+                }}
+              >
+                Coming Soon
+              </span>
+            </div>
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-cinzel), "Cinzel", Georgia, serif',
+                fontSize: "clamp(1.8rem, 3.5vw, 2.6rem)",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                color: "#f7f0dc",
+              }}
+            >
+              {event.title}
+            </h1>
           </div>
         ) : event ? (
           <div

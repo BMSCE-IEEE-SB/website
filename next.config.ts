@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Dev only: let phones/laptops on the same Wi-Fi load the dev server by its LAN IP.
+  allowedDevOrigins: ['10.*.*.*', '192.168.*.*', '172.*.*.*'],
   async headers() {
     return [{
       source: '/:path*',

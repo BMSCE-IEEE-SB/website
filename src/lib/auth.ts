@@ -558,7 +558,7 @@ export async function saveAdminChapter(chapter: ChapterSetting) {
 export interface AdminEvent {
   id: string;
   title: string;
-  category: 'workshop' | 'hackathon' | 'summit' | 'talk';
+  category: 'workshop' | 'hackathon' | 'ideathon' | 'summit' | 'talk';
   chapter: string;
   date: string;
   time?: string;

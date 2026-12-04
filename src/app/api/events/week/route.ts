@@ -6,6 +6,10 @@ export const dynamic = 'force-dynamic';
 const EVENT_COLUMNS =
   'id, title, category, chapter, date, time, venue, image, description, registration_cost, ieee_registration_cost, upi_id, team_size_min, team_size_max, is_ieee_week, is_featured, coordinators';
 
+// Added by 20261204030000_event_poc_contacts.sql. Asked for separately so the events list still loads
+// if the site ships before that SQL has been run.
+const POC_COLUMN = 'poc_contacts';
+
 const IS_HACKER_TOWN = (title?: string | null) => /hacker\s*town/i.test(String(title ?? ''));
 
 const HACKER_TOWN_EVENT = {
@@ -68,18 +72,29 @@ export async function GET() {
 
   try {
     const client = getAdminServiceClient();
-    const [{ data, error }, { data: paymentRow }] = await Promise.all([
-      client
+    type EventRow = { title?: string | null; image?: string | null; is_ieee_week?: boolean | null } & Record<string, unknown>;
+    const fetchEvents = async (columns: string) => {
+      const res = await client
         .from('events')
-        .select(EVENT_COLUMNS)
+        .select(columns)
         .order('date', { ascending: true })
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: true });
+      return { data: res.data as unknown as EventRow[] | null, error: res.error };
+    };
+
+    const [withPoc, { data: paymentRow }] = await Promise.all([
+      fetchEvents(`${EVENT_COLUMNS}, ${POC_COLUMN}`),
       client
         .from('membership_config')
         .select('payee_vpa, payee_name, treasurer_phone')
         .eq('id', 1)
         .maybeSingle(),
     ]);
+
+    let { data, error } = withPoc;
+    if (error && String(error.message ?? '').includes(POC_COLUMN)) {
+      ({ data, error } = await fetchEvents(EVENT_COLUMNS));
+    }
 
     if (error) {
       console.error('Failed to fetch IEEE Week events:', error);

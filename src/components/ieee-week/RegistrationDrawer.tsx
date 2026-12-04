@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { X, Sparkles, Upload, Copy, Check, AlertCircle, Ticket } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import RubberSegment from "./RubberSegment";
@@ -9,6 +9,16 @@ import SlideCommit from "./SlideCommit";
 import TearTicketRaw from "./TearTicket";
 import type { TearTicketProps } from "@/components/reactbits/TearTicket";
 import { PaperPlane } from "./PaperPlane";
+import TicketConfirmation from "./TicketConfirmation";
+import { DUR, haptic, prefersReducedMotion } from "./motion";
+import "./motion.css";
+import {
+  clearDraft,
+  clearEventDraft,
+  hasIdentity,
+  loadDraft,
+  saveDraft,
+} from "@/lib/registration-draft";
 
 const TearTicket = TearTicketRaw as React.ComponentType<TearTicketProps>;
 
@@ -19,6 +29,7 @@ export interface RegisterableEvent {
   track?: string;
   day?: string;
   date?: string;
+  time?: string;
   venue?: string;
   image?: string;
   posterSrc?: string;
@@ -46,6 +57,7 @@ interface NormalizedEvent {
   title: string;
   chapter: string;
   date: string;
+  time: string;
   venue: string;
   image: string;
   registration_cost: number;
@@ -70,8 +82,11 @@ interface RegistrationDrawerProps {
   selectedEvent?: RegisterableEvent | null;
   selectedItem?: RegisterableEvent | Record<string, unknown> | null;
   paymentConfig?: PaymentConfig;
+  /** When set, the step-1 poster header gets this view-transition-name so a clicked poster can morph into it. */
+  sharedPosterName?: string;
 }
 
+const EASE_OUT_ARR = [0.22, 1, 0.36, 1] as [number, number, number, number];
 const DEFAULT_UPI_ID = "bmsceieee@okicici";
 const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
   payee_vpa: "neharamiah2006-1@oksbi",
@@ -106,6 +121,7 @@ function normalizeEvent(raw: RegisterableEvent | Record<string, unknown>, idx: n
     title: String(item.title || nested?.title || "IEEE Week Event"),
     chapter: String(item.chapter || item.track || nested?.track || "IEEE BMSCE"),
     date: String(item.date || nested?.date || ""),
+    time: String(item.time || ""),
     venue: String(item.venue || nested?.venue || ""),
     image: String(item.image || item.src || item.posterSrc || nested?.posterSrc || ""),
     registration_cost: cost,
@@ -115,6 +131,57 @@ function normalizeEvent(raw: RegisterableEvent | Record<string, unknown>, idx: n
     team_size_max: maxTeam,
   };
 }
+
+// Mobile + a11y rules. Inline styles win by default, so these use !important.
+const DRAWER_CSS = `
+.rd-drawer *, .rd-drawer *::before, .rd-drawer *::after { box-sizing: border-box; }
+.rd-drawer :focus-visible { outline: 2px solid #f4c44e !important; outline-offset: 2px; }
+.rd-upload:focus-within { outline: 2px solid #f4c44e; outline-offset: 2px; }
+.rd-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; opacity: 0; }
+.rd-backdrop { animation: rd-fade-in var(--iw-dur-base) var(--iw-ease-out) both; }
+.rd-root.rd-closing .rd-backdrop { animation: rd-fade-out var(--iw-dur-base) var(--iw-ease-in) both; }
+@keyframes rd-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rd-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.rd-drawer { animation: rd-slide-in var(--iw-dur-slow) var(--iw-spring) both; will-change: transform; }
+.rd-root.rd-closing .rd-drawer { animation: rd-slide-out var(--iw-dur-base) var(--iw-ease-in) both; }
+@keyframes rd-slide-in { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes rd-slide-out { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes rd-sheet-in { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes rd-sheet-out { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 100%, 0); } }
+/* The spring overshoots past rest; this strip keeps the exposed edge the drawer colour. */
+.rd-root.rd-closing .rd-spring-fill { display: none; }
+.rd-spring-fill { opacity: 0; animation: rd-fade-in 1ms linear 90ms both; position: fixed; top: 0; right: 0; bottom: 0; width: 96px; background: #14030a; z-index: 5; pointer-events: none; }
+.rd-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #d97706, #f4c44e); transform-origin: left center; transition: transform var(--iw-dur-slow) var(--iw-ease-out); }
+.rd-drawer .rd-input { transition: border-color var(--iw-dur-fast) var(--iw-ease-out), box-shadow var(--iw-dur-fast) var(--iw-ease-out), background-color var(--iw-dur-fast) var(--iw-ease-out); }
+.rd-drawer .rd-input:focus { border-color: rgba(244, 196, 78, 0.75) !important; background-color: rgba(255, 255, 255, 0.07) !important; box-shadow: 0 0 0 3px rgba(244, 196, 78, 0.16); }
+.rd-err { animation: rd-shake 380ms var(--iw-ease-out) both; }
+@keyframes rd-shake {
+  0% { opacity: 0; transform: translate3d(0, -4px, 0); }
+  25% { opacity: 1; transform: translate3d(-5px, 0, 0); }
+  50% { transform: translate3d(4px, 0, 0); }
+  75% { transform: translate3d(-2px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.rd-poster { position: relative; flex-shrink: 0; width: 100%; height: clamp(120px, 28vh, 230px); border-radius: 16px; overflow: hidden; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(244, 196, 78, 0.22); }
+.rd-poster img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.rd-poster::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(20, 3, 10, 0) 45%, rgba(20, 3, 10, 0.92) 100%); }
+@media (max-width: 767px) {
+  .rd-drawer { animation-name: rd-sheet-in; }
+  .rd-root.rd-closing .rd-drawer { animation-name: rd-sheet-out; }
+  .rd-spring-fill { top: auto; left: 0; width: auto; height: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-drawer, .rd-backdrop, .rd-err { animation-duration: 1ms !important; }
+  .rd-spring-fill { display: none; }
+}
+@media (max-width: 767px) {
+  .rd-drawer { max-width: 100% !important; padding: 16px 16px 12px !important; }
+  .rd-drawer .rd-input { min-height: 44px !important; font-size: 16px !important; }
+  .rd-drawer .rd-btn { min-height: 44px !important; font-size: 14px !important; }
+  .rd-drawer .rd-grid2 { grid-template-columns: minmax(0, 1fr) !important; }
+  .rd-drawer .rd-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+`;
 
 const INPUT_STYLE: React.CSSProperties = {
   width: "100%",
@@ -146,6 +213,7 @@ export default function RegistrationDrawer({
   selectedEvent,
   selectedItem,
   paymentConfig,
+  sharedPosterName,
 }: RegistrationDrawerProps) {
   const isDrawerOpen = Boolean(isOpen ?? open);
 
@@ -188,6 +256,44 @@ export default function RegistrationDrawer({
   const [ticketTorn, setTicketTorn] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const [closing, setClosing] = useState(false);
+  const [ticketShown, setTicketShown] = useState(false);
+  const [posterBad, setPosterBad] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const uid = useId();
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // Plays the exit animation, then tells the parent to close.
+  const requestClose = useCallback(() => {
+    if (closeTimer.current) return;
+    if (prefersReducedMotion()) {
+      onCloseRef.current();
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setClosing(false);
+      onCloseRef.current();
+    }, DUR.base);
+  }, []);
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    },
+    []
+  );
 
   const activeEvent = useMemo(
     () =>
@@ -220,19 +326,105 @@ export default function RegistrationDrawer({
 
     const nextEvent = matched ?? normalizedEvents[0];
     const rafId = requestAnimationFrame(() => {
+      const draft = loadDraft();
+      const id = draft.identity;
+      const eventDraft = nextEvent ? draft.events[nextEvent.id] : undefined;
       if (nextEvent) {
         setSelectedEventId(nextEvent.id);
-        setTeamSize(String(nextEvent.team_size_min));
+        const savedSize = Number(eventDraft?.teamSize);
+        const size = Number.isFinite(savedSize)
+          ? Math.min(nextEvent.team_size_max, Math.max(nextEvent.team_size_min, savedSize))
+          : nextEvent.team_size_min;
+        setTeamSize(String(size));
       }
+      setFullName(id.fullName);
+      setEmail(id.email);
+      setUsn(id.usn);
+      setPhone(id.phone);
+      setIsIeeeMember(id.isIeeeMember);
+      setIeeeMemberId(id.ieeeMemberId);
+      setTeamMembers(Array.isArray(eventDraft?.teamMembers) ? eventDraft.teamMembers : []);
+      setRestored(hasIdentity(id));
+      setHydrated(true);
       setStep(1);
       setTicketTorn(false);
+      setTicketShown(false);
       setPaymentFile(null);
       setPaymentPreview(null);
       setSubmitError(null);
+      setFileError(null);
       setReference(null);
     });
     return () => cancelAnimationFrame(rafId);
   }, [isDrawerOpen, selectedEvent, selectedItem, initialEvent, normalizedEvents]);
+
+  // Stop saving while closed so a reopen restores from storage before any write.
+  useEffect(() => {
+    if (!isDrawerOpen) {
+      const t = requestAnimationFrame(() => setHydrated(false));
+      return () => cancelAnimationFrame(t);
+    }
+  }, [isDrawerOpen]);
+
+  // Persist the draft (never the payment file). Skipped on the confirmation step.
+  useEffect(() => {
+    if (!isDrawerOpen || !hydrated || step === 4) return;
+    saveDraft(
+      { fullName, email, usn, phone, isIeeeMember, ieeeMemberId },
+      selectedEventId,
+      { teamSize, teamMembers }
+    );
+  }, [
+    isDrawerOpen,
+    hydrated,
+    step,
+    fullName,
+    email,
+    usn,
+    phone,
+    isIeeeMember,
+    ieeeMemberId,
+    selectedEventId,
+    teamSize,
+    teamMembers,
+  ]);
+
+  // ESC closes; focus moves into the drawer on open.
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") requestClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const f = requestAnimationFrame(() => drawerRef.current?.focus());
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      cancelAnimationFrame(f);
+      previouslyFocused?.focus?.();
+    };
+  }, [isDrawerOpen, requestClose]);
+
+  // Short buzz when an error message appears.
+  useEffect(() => {
+    if (fileError || submitError) haptic([30, 40, 30]);
+  }, [fileError, submitError]);
+
+  // Move focus to the drawer when the step changes so keyboard/screen-reader users keep their place.
+  const prevStepRef = useRef(step);
+  useEffect(() => {
+    if (prevStepRef.current !== step) {
+      prevStepRef.current = step;
+      drawerRef.current?.focus({ preventScroll: true });
+    }
+  }, [step]);
+
+  // After the tear + paper plane sequence plays, reveal the ticket.
+  useEffect(() => {
+    if (step !== 4 || !ticketTorn || ticketShown) return;
+    const t = setTimeout(() => setTicketShown(true), prefersReducedMotion() ? 400 : 2900);
+    return () => clearTimeout(t);
+  }, [step, ticketTorn, ticketShown]);
 
   const teamSizeOptions = useMemo(() => {
     const min = activeEvent?.team_size_min ?? 1;
@@ -249,7 +441,19 @@ export default function RegistrationDrawer({
 
   if (!isDrawerOpen) return null;
 
+  const slideDistance = reduceMotion ? 0 : 36;
+  const stepVariants = {
+    enter: (d: number) => ({ opacity: 0, x: d * slideDistance }),
+    center: { opacity: 1, x: 0 },
+    exit: (d: number) => ({ opacity: 0, x: d * -slideDistance }),
+  };
+  const stepTransition = {
+    duration: (reduceMotion ? 0.01 : DUR.base / 1000),
+    ease: EASE_OUT_ARR,
+  };
+
   const extraCount = Math.max(0, Number(teamSize) - 1);
+  const emailInvalid = email.trim().length > 0 && !EMAIL_RE.test(email.trim());
   const isStep1Valid =
     Boolean(activeEvent) &&
     fullName.trim().length > 1 &&
@@ -286,6 +490,12 @@ export default function RegistrationDrawer({
     activeEvent?.title || "IEEE Week 2026"
   )}`;
 
+  const goStep = (next: 1 | 2 | 3 | 4) => {
+    setDir(next >= step ? 1 : -1);
+    haptic(10);
+    setStep(next);
+  };
+
   const handleCommitDetails = async () => {
     if (!isStep1Valid) {
       throw new Error("Please fill in all required participant details");
@@ -305,30 +515,38 @@ export default function RegistrationDrawer({
             }
         )
       );
-      setStep(2);
+      goStep(2);
     } else {
-      setStep(3);
+      goStep(3);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    const reject = (msg: string) => {
       setPaymentFile(null);
       setPaymentPreview(null);
-      setSubmitError("Please upload a PNG, JPG, or WEBP image.");
+      setFileError(msg);
       e.target.value = "";
+    };
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      const isHeic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+      reject(
+        isHeic
+          ? "HEIC photos are not supported. Take a screenshot instead, or export the image as PNG or JPG."
+          : "That file type is not supported. Please upload a PNG, JPG, or WEBP image."
+      );
       return;
     }
     if (file.size > MAX_PAYMENT_FILE_BYTES) {
-      setPaymentFile(null);
-      setPaymentPreview(null);
-      setSubmitError("Payment screenshot must be 5 MB or smaller.");
-      e.target.value = "";
+      reject(
+        `That image is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Please upload a screenshot of 5 MB or less.`
+      );
       return;
     }
     setPaymentFile(file);
+    setFileError(null);
     setSubmitError(null);
     const reader = new FileReader();
     reader.onload = () => setPaymentPreview(reader.result as string);
@@ -399,17 +617,35 @@ export default function RegistrationDrawer({
       data?.id ||
       `IEEE-${activeEvent.id.toUpperCase().slice(0, 4)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    // Registered: drop this event's team fields, keep identity for the next event.
+    clearEventDraft(activeEvent.id);
     setReference(String(refCode));
+    setTicketShown(false);
+    setDir(1);
+    haptic([20, 40, 20]);
     setStep(4);
   };
 
   const handleReset = () => {
+    // Keeps the identity fields so another event needs no retyping.
+    setDir(-1);
+    haptic(10);
     setStep(1);
     setTicketTorn(false);
+    setTicketShown(false);
     setPaymentFile(null);
     setPaymentPreview(null);
     setSubmitError(null);
+    setFileError(null);
     setReference(null);
+    setCopiedRef(false);
+    setTeamSize(String(activeEvent?.team_size_min ?? 1));
+    setTeamMembers([]);
+    setRestored(hasIdentity({ fullName, email, usn, phone, isIeeeMember, ieeeMemberId }));
+  };
+
+  const handleClearDraft = () => {
+    clearDraft();
     setFullName("");
     setEmail("");
     setUsn("");
@@ -418,10 +654,19 @@ export default function RegistrationDrawer({
     setIeeeMemberId("");
     setTeamSize(String(activeEvent?.team_size_min ?? 1));
     setTeamMembers([]);
+    setRestored(false);
+  };
+
+  const handleCopyRef = () => {
+    if (!reference) return;
+    navigator.clipboard?.writeText(reference);
+    setCopiedRef(true);
+    setTimeout(() => setCopiedRef(false), 1800);
   };
 
   return (
     <div
+      className={`rd-root${closing ? " rd-closing" : ""}`}
       style={{
         position: "fixed",
         inset: 0,
@@ -431,11 +676,9 @@ export default function RegistrationDrawer({
       }}
     >
       {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
+      <div
+        className="rd-backdrop"
+        onClick={requestClose}
         style={{
           position: "fixed",
           inset: 0,
@@ -445,20 +688,25 @@ export default function RegistrationDrawer({
       />
 
       {/* Drawer */}
-      <motion.aside
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        transition={{ type: "spring", stiffness: 280, damping: 30 }}
+      <style>{DRAWER_CSS}</style>
+      <div className="rd-spring-fill" aria-hidden="true" />
+      <aside
+        ref={drawerRef}
+        className="rd-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Register for ${activeEvent?.title ?? "IEEE Week"}`}
+        tabIndex={-1}
         style={{
           position: "relative",
           zIndex: 10,
           display: "flex",
           flexDirection: "column",
-          justifyContent: "space-between",
           width: "100%",
           maxWidth: "460px",
-          height: "100%",
-          overflowY: "auto",
+          height: "100dvh",
+          overflow: "hidden",
+          outline: "none",
           background:
             "radial-gradient(circle at top right, rgba(244, 196, 78, 0.12), transparent 45%), #14030a",
           borderLeft: "1px solid rgba(244, 196, 78, 0.28)",
@@ -467,7 +715,7 @@ export default function RegistrationDrawer({
           boxShadow: "-24px 0 70px rgba(0, 0, 0, 0.75)",
         }}
       >
-        <div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
           {/* Header + Stepper */}
           <div
             style={{
@@ -503,8 +751,9 @@ export default function RegistrationDrawer({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close registration drawer"
+              className="rd-close iw-press"
               style={{
                 background: "rgba(244, 196, 78, 0.08)",
                 border: "1px solid rgba(244, 196, 78, 0.22)",
@@ -520,11 +769,17 @@ export default function RegistrationDrawer({
 
           {/* Step Progress Bar */}
           <div
+            role="progressbar"
+            aria-label="Registration progress"
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuenow={Math.min(step, 3)}
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(3, 1fr)",
               gap: "6px",
               marginTop: "14px",
+              flexShrink: 0,
             }}
           >
             {[1, 2, 3].map((s) => (
@@ -533,24 +788,42 @@ export default function RegistrationDrawer({
                 style={{
                   height: "3px",
                   borderRadius: "999px",
-                  background:
-                    s <= step
-                      ? "linear-gradient(90deg, #d97706, #f4c44e)"
-                      : "rgba(247, 240, 220, 0.12)",
-                  transition: "background 0.3s ease",
+                  overflow: "hidden",
+                  background: "rgba(247, 240, 220, 0.12)",
                 }}
-              />
+              >
+                <div
+                  className="rd-progress-fill"
+                  style={{
+                    transform: s <= step ? "scaleX(1)" : "scaleX(0)",
+                    transitionDelay: s <= step ? `${Math.max(0, s - 1) * 60}ms` : "0ms",
+                  }}
+                />
+              </div>
             ))}
           </div>
 
-          <AnimatePresence mode="wait">
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: "auto",
+              overflowX: "hidden",
+              WebkitOverflowScrolling: "touch",
+              overscrollBehavior: "contain",
+              paddingBottom: "8px",
+            }}
+          >
+          <AnimatePresence mode="wait" custom={dir} initial={false}>
             {step === 1 && (
               <motion.form
                 key="step-1"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.25 }}
+                custom={dir}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={stepTransition}
                 onSubmit={(e) => e.preventDefault()}
                 style={{
                   marginTop: "22px",
@@ -559,9 +832,64 @@ export default function RegistrationDrawer({
                   gap: "15px",
                 }}
               >
+                {activeEvent?.image && posterBad !== activeEvent.image && (
+                  <div
+                    className="rd-poster"
+                    style={sharedPosterName ? ({ viewTransitionName: sharedPosterName } as React.CSSProperties) : undefined}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeEvent.image}
+                      alt=""
+                      decoding="async"
+                      draggable={false}
+                      onError={() => setPosterBad(activeEvent.image)}
+                    />
+                  </div>
+                )}
+
+                {restored && (
+                  <div
+                    role="status"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      padding: "8px 12px",
+                      borderRadius: "10px",
+                      background: "rgba(52, 211, 153, 0.1)",
+                      border: "1px solid rgba(52, 211, 153, 0.3)",
+                      color: "#6ee7b7",
+                      fontSize: "12px",
+                    }}
+                  >
+                    <span>Restored your details</span>
+                    <button
+                      type="button"
+                      className="rd-btn iw-press"
+                      onClick={handleClearDraft}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "#ffe28a",
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        textDecoration: "underline",
+                        cursor: "pointer",
+                        padding: "4px 6px",
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+
                 <div>
-                  <label style={LABEL_STYLE}>Selected Event</label>
+                  <label htmlFor={`${uid}-event`} style={LABEL_STYLE}>Selected Event</label>
                   <select
+                    id={`${uid}-event`}
+                    className="rd-input"
                     value={activeEvent?.id ?? ""}
                     onChange={(e) => {
                       const nextId = e.target.value;
@@ -595,10 +923,13 @@ export default function RegistrationDrawer({
                 </div>
 
                 <div>
-                  <label style={LABEL_STYLE}>
+                  <label htmlFor={`${uid}-name`} style={LABEL_STYLE}>
                     Full Name <span style={{ color: "#fb7185" }}>*</span>
                   </label>
                   <input
+                    id={`${uid}-name`}
+                    className="rd-input"
+                    autoComplete="name"
                     type="text"
                     required
                     value={fullName}
@@ -609,25 +940,43 @@ export default function RegistrationDrawer({
                 </div>
 
                 <div>
-                  <label style={LABEL_STYLE}>
+                  <label htmlFor={`${uid}-email`} style={LABEL_STYLE}>
                     Email <span style={{ color: "#fb7185" }}>*</span>
                   </label>
                   <input
+                    id={`${uid}-email`}
+                    className="rd-input"
+                    autoComplete="email"
                     type="email"
                     required
                     value={email}
+                    aria-invalid={emailInvalid}
+                    aria-describedby={emailInvalid ? `${uid}-email-err` : undefined}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@bmsce.ac.in"
                     style={INPUT_STYLE}
                   />
+                  {emailInvalid && (
+                    <p
+                      id={`${uid}-email-err`}
+                      className="rd-err"
+                      role="alert"
+                      style={{ margin: "6px 0 0", fontSize: "12px", color: "#fda4af" }}
+                    >
+                      Enter a valid email address, like you@bmsce.ac.in.
+                    </p>
+                  )}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div className="rd-grid2" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "12px" }}>
                   <div>
-                    <label style={LABEL_STYLE}>
+                    <label htmlFor={`${uid}-usn`} style={LABEL_STYLE}>
                       USN / College ID <span style={{ color: "#fb7185" }}>*</span>
                     </label>
                     <input
+                      id={`${uid}-usn`}
+                      className="rd-input"
+                      autoCapitalize="characters"
                       type="text"
                       required
                       value={usn}
@@ -637,10 +986,13 @@ export default function RegistrationDrawer({
                     />
                   </div>
                   <div>
-                    <label style={LABEL_STYLE}>
+                    <label htmlFor={`${uid}-phone`} style={LABEL_STYLE}>
                       Phone Number <span style={{ color: "#fb7185" }}>*</span>
                     </label>
                     <input
+                      id={`${uid}-phone`}
+                      className="rd-input"
+                      autoComplete="tel"
                       type="tel"
                       required
                       value={phone}
@@ -652,8 +1004,14 @@ export default function RegistrationDrawer({
                 </div>
 
                 <div>
-                  <label style={LABEL_STYLE}>Are you an IEEE Member?</label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                  <span id={`${uid}-ieee-q`} style={{ ...LABEL_STYLE, display: "block" }}>
+                    Are you an IEEE Member?
+                  </span>
+                  <div
+                    role="group"
+                    aria-labelledby={`${uid}-ieee-q`}
+                    style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}
+                  >
                     {[
                       { label: "No", value: false },
                       { label: "Yes", value: true },
@@ -663,7 +1021,10 @@ export default function RegistrationDrawer({
                         <button
                           key={opt.label}
                           type="button"
+                          className="rd-btn iw-press"
+                          aria-pressed={active}
                           onClick={() => {
+                            haptic(10);
                             setIsIeeeMember(opt.value);
                             if (!opt.value) setIeeeMemberId("");
                           }}
@@ -691,10 +1052,12 @@ export default function RegistrationDrawer({
 
                 {isIeeeMember && (
                   <div>
-                    <label style={LABEL_STYLE}>
+                    <label htmlFor={`${uid}-ieee-id`} style={LABEL_STYLE}>
                       IEEE Membership ID <span style={{ color: "#fb7185" }}>*</span>
                     </label>
                     <input
+                      id={`${uid}-ieee-id`}
+                      className="rd-input"
                       type="text"
                       required
                       value={ieeeMemberId}
@@ -706,7 +1069,7 @@ export default function RegistrationDrawer({
                 )}
 
                 <div>
-                  <label style={LABEL_STYLE}>
+                  <label id={`${uid}-team-size`} style={LABEL_STYLE}>
                     Team Size ({activeEvent?.team_size_min ?? 1}–{activeEvent?.team_size_max ?? 4})
                   </label>
                   <div style={{ marginTop: "4px" }}>
@@ -715,7 +1078,10 @@ export default function RegistrationDrawer({
                         items={teamSizeOptions as never[]}
                         value={teamSize}
                         defaultValue={teamSize}
-                        onChange={(val: string) => setTeamSize(val)}
+                        onChange={(val: string) => {
+                          haptic(10);
+                          setTeamSize(val);
+                        }}
                         trackColor="#2a0a16"
                         thumbColor="#f4c44e"
                         textColor="#f7f0dc"
@@ -748,10 +1114,12 @@ export default function RegistrationDrawer({
             {step === 2 && (
               <motion.div
                 key="step-team"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.25 }}
+                custom={dir}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={stepTransition}
                 style={{
                   marginTop: "22px",
                   display: "flex",
@@ -776,10 +1144,12 @@ export default function RegistrationDrawer({
                       Team Member {idx + 2}
                     </p>
                     <div>
-                      <label style={LABEL_STYLE}>
+                      <label htmlFor={`${uid}-tm${idx}-name`} style={LABEL_STYLE}>
                         Full Name <span style={{ color: "#fb7185" }}>*</span>
                       </label>
                       <input
+                        id={`${uid}-tm${idx}-name`}
+                        className="rd-input"
                         type="text"
                         required
                         value={member.name}
@@ -793,10 +1163,12 @@ export default function RegistrationDrawer({
                       />
                     </div>
                     <div>
-                      <label style={LABEL_STYLE}>
+                      <label htmlFor={`${uid}-tm${idx}-email`} style={LABEL_STYLE}>
                         Email <span style={{ color: "#fb7185" }}>*</span>
                       </label>
                       <input
+                        id={`${uid}-tm${idx}-email`}
+                        className="rd-input"
                         type="email"
                         required
                         value={member.email}
@@ -810,10 +1182,12 @@ export default function RegistrationDrawer({
                       />
                     </div>
                     <div>
-                      <label style={LABEL_STYLE}>
+                      <label htmlFor={`${uid}-tm${idx}-usn`} style={LABEL_STYLE}>
                         USN / College ID <span style={{ color: "#fb7185" }}>*</span>
                       </label>
                       <input
+                        id={`${uid}-tm${idx}-usn`}
+                        className="rd-input"
                         type="text"
                         required
                         value={member.usn}
@@ -827,8 +1201,8 @@ export default function RegistrationDrawer({
                       />
                     </div>
                     <div>
-                      <label style={LABEL_STYLE}>IEEE Member?</label>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                      <span id={`${uid}-tm${idx}-q`} style={{ ...LABEL_STYLE, display: "block" }}>IEEE Member?</span>
+                      <div role="group" aria-labelledby={`${uid}-tm${idx}-q`} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
                         {[
                           { label: "No", value: false },
                           { label: "Yes", value: true },
@@ -837,8 +1211,9 @@ export default function RegistrationDrawer({
                           return (
                             <button
                               key={opt.label}
-                              type="button"
+                              type="button" className="rd-btn iw-press" aria-pressed={active}
                               onClick={() => {
+                                haptic(10);
                                 const next = [...teamMembers];
                                 next[idx] = {
                                   ...next[idx],
@@ -870,10 +1245,12 @@ export default function RegistrationDrawer({
                     </div>
                     {member.isIeeeMember && (
                       <div>
-                        <label style={LABEL_STYLE}>
+                        <label htmlFor={`${uid}-tm${idx}-ieee`} style={LABEL_STYLE}>
                           IEEE Membership ID <span style={{ color: "#fb7185" }}>*</span>
                         </label>
                         <input
+                          id={`${uid}-tm${idx}-ieee`}
+                          className="rd-input"
                           type="text"
                           required
                           value={member.ieeeMemberId}
@@ -895,10 +1272,12 @@ export default function RegistrationDrawer({
             {step === 3 && (
               <motion.div
                 key="step-3"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.25 }}
+                custom={dir}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={stepTransition}
                 style={{
                   marginTop: "22px",
                   display: "flex",
@@ -984,7 +1363,7 @@ export default function RegistrationDrawer({
 
                       <button
                         type="button"
-                        onClick={handleCopyUpi}
+                        className="rd-btn iw-press" onClick={handleCopyUpi}
                         style={{
                           marginTop: "10px",
                           display: "inline-flex",
@@ -1007,10 +1386,11 @@ export default function RegistrationDrawer({
 
                     {/* Screenshot Upload */}
                     <div>
-                      <label style={LABEL_STYLE}>
+                      <span id={`${uid}-proof-label`} style={LABEL_STYLE}>
                         Upload Payment Screenshot <span style={{ color: "#fb7185" }}>*</span>
-                      </label>
+                      </span>
                       <label
+                        className="rd-upload"
                         style={{
                           display: "flex",
                           flexDirection: "column",
@@ -1019,7 +1399,9 @@ export default function RegistrationDrawer({
                           gap: "8px",
                           padding: "18px",
                           borderRadius: "14px",
-                          border: "1px dashed rgba(244, 196, 78, 0.34)",
+                          border: fileError
+                            ? "1px dashed #fb7185"
+                            : "1px dashed rgba(244, 196, 78, 0.34)",
                           background: "rgba(255, 255, 255, 0.03)",
                           cursor: "pointer",
                           textAlign: "center",
@@ -1027,16 +1409,19 @@ export default function RegistrationDrawer({
                       >
                         <input
                           type="file"
-                          accept="image/*"
+                          className="rd-sr-only"
+                          accept="image/png,image/jpeg,image/webp"
+                          aria-labelledby={`${uid}-proof-label`}
+                          aria-invalid={Boolean(fileError)}
+                          aria-describedby={fileError ? `${uid}-proof-err` : `${uid}-proof-hint`}
                           onChange={handleFileChange}
-                          style={{ display: "none" }}
                         />
                         {paymentPreview ? (
                           <img
                             src={paymentPreview}
                             alt="Payment proof"
                             style={{
-                              maxHeight: "120px",
+                              maxHeight: "120px", maxWidth: "100%",
                               borderRadius: "10px",
                               objectFit: "cover",
                             }}
@@ -1054,7 +1439,37 @@ export default function RegistrationDrawer({
                             </span>
                           </>
                         )}
+                        {paymentFile && (
+                          <span style={{ fontSize: "12px", color: "rgba(247, 240, 220, 0.7)" }}>
+                            {paymentFile.name} · tap to replace
+                          </span>
+                        )}
                       </label>
+                      {fileError ? (
+                        <p
+                          id={`${uid}-proof-err`}
+                          className="rd-err"
+                          role="alert"
+                          style={{
+                            margin: "8px 0 0",
+                            display: "flex",
+                            gap: "6px",
+                            alignItems: "flex-start",
+                            fontSize: "12px",
+                            color: "#fda4af",
+                          }}
+                        >
+                          <AlertCircle size={14} style={{ flexShrink: 0, marginTop: "1px" }} />
+                          <span>{fileError}</span>
+                        </p>
+                      ) : (
+                        <p
+                          id={`${uid}-proof-hint`}
+                          style={{ margin: "8px 0 0", fontSize: "11px", color: "rgba(247, 240, 220, 0.55)" }}
+                        >
+                          PNG, JPG or WEBP, up to 5 MB.
+                        </p>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -1094,6 +1509,8 @@ export default function RegistrationDrawer({
 
                 {submitError && (
                   <div
+                    className="rd-err"
+                    role="alert"
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -1116,10 +1533,12 @@ export default function RegistrationDrawer({
             {step === 4 && (
               <motion.div
                 key="step-4"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.25 }}
+                custom={dir}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={stepTransition}
                 style={{
                   marginTop: "24px",
                   display: "flex",
@@ -1128,72 +1547,197 @@ export default function RegistrationDrawer({
                   textAlign: "center",
                 }}
               >
-                {!ticketTorn ? (
+                {!ticketShown && (
+                  <div
+                    role="status"
+                    style={{
+                      width: "100%",
+                      marginBottom: "18px",
+                      padding: "14px 16px",
+                      borderRadius: "16px",
+                      border: "1px solid rgba(52, 211, 153, 0.4)",
+                      background: "rgba(52, 211, 153, 0.08)",
+                    }}
+                  >
+                    <p style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "#6ee7b7" }}>
+                      Registration received
+                    </p>
+                    <p style={{ margin: "4px 0 0", fontSize: "12px", color: "rgba(247, 240, 220, 0.72)" }}>
+                      {activeEvent?.title} · Team of {teamSize}
+                    </p>
+                    <div
+                      style={{
+                        marginTop: "10px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "10px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "monospace",
+                          fontSize: "18px",
+                          fontWeight: 800,
+                          letterSpacing: "0.04em",
+                          color: "#f4c44e",
+                          wordBreak: "break-all",
+                        }}
+                      >
+                        {reference}
+                      </span>
+                      <button
+                        type="button"
+                        className="rd-btn iw-press"
+                        onClick={handleCopyRef}
+                        aria-label="Copy reference number"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          padding: "6px 12px",
+                          borderRadius: "999px",
+                          border: "1px solid rgba(244, 196, 78, 0.4)",
+                          background: "rgba(28, 4, 13, 0.7)",
+                          color: "#f4c44e",
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {copiedRef ? <Check size={14} /> : <Copy size={14} />}
+                        <span aria-live="polite">{copiedRef ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {ticketShown && activeEvent && reference ? (
+                  <TicketConfirmation
+                    event={{
+                      id: activeEvent.id,
+                      title: activeEvent.title,
+                      chapter: activeEvent.chapter,
+                      date: activeEvent.date,
+                      time: activeEvent.time,
+                      venue: activeEvent.venue,
+                    }}
+                    reference={reference}
+                    attendee={fullName.trim()}
+                    teamSize={teamSize}
+                    isPaid={isPaidEvent}
+                  />
+                ) : !ticketTorn ? (
                   <>
                     <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
-                      <TearTicket onTear={() => setTicketTorn(true)}>
+                      <TearTicket
+                        onTear={() => { haptic(15); setTicketTorn(true); }}
+                        background="#2a0a16"
+                        color="#f7f0dc"
+                        borderColor="rgba(244, 196, 78, 0.6)"
+                        borderWidth={1.5}
+                        stubBackground="linear-gradient(160deg, #ffe28a 0%, #f4c44e 52%, #d49b27 100%)"
+                        stub={
+                          <div
+                            style={{
+                              height: "100%",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: "7px",
+                              padding: "0 14px 0 22px",
+                              color: "#2a1405",
+                              textAlign: "center",
+                            }}
+                          >
+                            <div style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.24em", opacity: 0.75 }}>ADMIT</div>
+                            <div style={{ fontSize: "46px", fontWeight: 900, lineHeight: 1, letterSpacing: "-0.02em" }}>
+                              {String(teamSize).padStart(2, "0")}
+                            </div>
+                            <div style={{ fontSize: "10px", fontWeight: 800, letterSpacing: "0.2em", opacity: 0.75 }}>
+                              {Number(teamSize) > 1 ? "TEAM" : "SOLO"}
+                            </div>
+                            <div
+                              style={{
+                                marginTop: "6px",
+                                fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+                                fontSize: "11px",
+                                fontWeight: 800,
+                                letterSpacing: "0.04em",
+                                textTransform: "none",
+                              }}
+                            >
+                              {reference}
+                            </div>
+                          </div>
+                        }
+                      >
                         <div
                           style={{
-                            padding: "16px 18px",
+                            position: "relative",
+                            height: "100%",
+                            padding: "22px 24px 20px",
                             textAlign: "left",
-                            color: "#1c040d",
+                            color: "#f7f0dc",
                             display: "flex",
                             flexDirection: "column",
                             justifyContent: "space-between",
-                            height: "100%",
+                            overflow: "hidden",
+                            background:
+                              "radial-gradient(90% 80% at 0% 0%, rgba(120, 28, 66, 0.75) 0%, transparent 62%), radial-gradient(70% 70% at 100% 100%, rgba(20, 107, 69, 0.4) 0%, transparent 65%), linear-gradient(160deg, #3b0d20 0%, #1c040d 100%)",
                           }}
                         >
-                          <div>
-                            <div
-                              style={{
-                                fontSize: "10px",
-                                fontWeight: 800,
-                                letterSpacing: "0.14em",
-                                textTransform: "uppercase",
-                                opacity: 0.68,
-                              }}
-                            >
+                          <div
+                            aria-hidden="true"
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              pointerEvents: "none",
+                              background:
+                                "repeating-radial-gradient(circle at 100% 118%, transparent 0 16px, rgba(244, 196, 78, 0.09) 16px 17px)",
+                            }}
+                          />
+                          <div style={{ position: "relative" }}>
+                            <div style={{ fontSize: "12px", fontWeight: 800, letterSpacing: "0.2em", color: "#f4c44e" }}>
                               IEEE WEEK 2026 · BMSCE
                             </div>
                             <div
                               style={{
-                                fontSize: "18px",
+                                fontSize: "29px",
                                 fontWeight: 800,
-                                marginTop: "4px",
-                                lineHeight: 1.15,
+                                marginTop: "9px",
+                                lineHeight: 1.1,
+                                letterSpacing: "0.01em",
+                                display: "-webkit-box",
+                                WebkitLineClamp: 3,
+                                WebkitBoxOrient: "vertical",
+                                overflow: "hidden",
                               }}
                             >
                               {activeEvent?.title}
                             </div>
-                            {reference && (
-                              <div
-                                style={{
-                                  marginTop: "6px",
-                                  display: "inline-block",
-                                  padding: "2px 8px",
-                                  borderRadius: "999px",
-                                  background: "rgba(28, 4, 13, 0.1)",
-                                  fontFamily: "monospace",
-                                  fontSize: "11px",
-                                  fontWeight: 700,
-                                }}
-                              >
-                                REF: {reference}
-                              </div>
-                            )}
                           </div>
                           <div
                             style={{
-                              marginTop: "14px",
-                              fontSize: "12px",
+                              position: "relative",
                               display: "flex",
                               justifyContent: "space-between",
-                              borderTop: "1px dashed rgba(0,0,0,0.2)",
-                              paddingTop: "8px",
+                              alignItems: "baseline",
+                              gap: "12px",
+                              borderTop: "1px dashed rgba(244, 196, 78, 0.45)",
+                              paddingTop: "11px",
+                              fontSize: "14px",
+                              fontWeight: 700,
                             }}
                           >
-                            <span>{fullName || "Attendee"}</span>
-                            <span style={{ fontWeight: 700 }}>Team of {teamSize}</span>
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {fullName || "Attendee"}
+                            </span>
+                            <span style={{ flexShrink: 0, fontSize: "11px", letterSpacing: "0.16em", color: "#f4c44e" }}>
+                              TEAR →
+                            </span>
                           </div>
                         </div>
                       </TearTicket>
@@ -1205,29 +1749,11 @@ export default function RegistrationDrawer({
                         color: "rgba(247, 240, 220, 0.65)",
                       }}
                     >
-                      Drag / tear the ticket stub above to confirm your pass
+                      Drag / tear the ticket stub above to reveal your pass
                     </p>
                   </>
                 ) : (
                   <div style={{ width: "100%", marginTop: "8px" }}>
-                    {reference && (
-                      <div
-                        style={{
-                          marginBottom: "14px",
-                          padding: "8px 14px",
-                          borderRadius: "999px",
-                          display: "inline-block",
-                          border: "1px solid rgba(244, 196, 78, 0.35)",
-                          background: "rgba(244, 196, 78, 0.1)",
-                          color: "#f4c44e",
-                          fontFamily: "monospace",
-                          fontSize: "12px",
-                          fontWeight: 700,
-                        }}
-                      >
-                        Reference: {reference}
-                      </div>
-                    )}
                     <PaperPlane
                       to={email}
                       defaultName="BMSCE IEEE SB"
@@ -1237,28 +1763,82 @@ export default function RegistrationDrawer({
                       watermark={false}
                       autoSend={true}
                     />
-                    <button
-                      type="button"
-                      onClick={handleReset}
-                      style={{
-                        marginTop: "14px",
-                        padding: "10px 20px",
-                        borderRadius: "999px",
-                        border: "1px solid rgba(244, 196, 78, 0.3)",
-                        background: "transparent",
-                        color: "#f7f0dc",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      Register Another
-                    </button>
                   </div>
                 )}
+
+                {ticketShown && (
+                  <p
+                    className="iw-reveal"
+                    style={{
+                      "--i": 4,
+                      margin: "16px 0 0",
+                      textTransform: "none",
+                      fontSize: "11px",
+                      color: "rgba(247, 240, 220, 0.6)",
+                    } as React.CSSProperties}
+                  >
+                    Save your reference number. You will need it if you contact the team.
+                  </p>
+                )}
+
+                <div
+                  className={ticketShown ? "iw-reveal" : undefined}
+                  style={{
+                    "--i": 5,
+                    width: "100%",
+                    marginTop: "14px",
+                    padding: "12px 14px",
+                    borderRadius: "14px",
+                    border: "1px solid rgba(244, 196, 78, 0.16)",
+                    background: "rgba(255, 255, 255, 0.02)",
+                    textAlign: "left",
+                    textTransform: "none",
+                  } as React.CSSProperties}
+                >
+                  <p style={{ margin: 0, fontSize: "11.5px", fontWeight: 700, color: "rgba(244, 196, 78, 0.85)" }}>
+                    What happens next
+                  </p>
+                  <ol
+                    style={{
+                      margin: "6px 0 0",
+                      paddingLeft: "18px",
+                      fontSize: "12px",
+                      lineHeight: 1.6,
+                      color: "rgba(247, 240, 220, 0.62)",
+                    }}
+                  >
+                    <li>
+                      {isPaidEvent
+                        ? "The team verifies your payment screenshot."
+                        : "The team confirms your free registration."}
+                    </li>
+                    <li>A confirmation email goes to {email || "your email"} once it is verified.</li>
+                    <li>Check your spam folder if you do not see it, and keep your reference number handy.</li>
+                  </ol>
+                </div>
+
+                <button
+                  type="button"
+                  className="rd-btn iw-press"
+                  onClick={handleReset}
+                  style={{
+                    marginTop: "14px",
+                    padding: "10px 20px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(244, 196, 78, 0.3)",
+                    background: "transparent",
+                    color: "#f7f0dc",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Register for another event
+                </button>
               </motion.div>
             )}
           </AnimatePresence>
+          </div>
         </div>
 
         {/* Footer Actions */}
@@ -1275,6 +1855,7 @@ export default function RegistrationDrawer({
           >
             {!isStep1Valid && (
               <p
+                aria-live="polite"
                 style={{
                   marginBottom: "10px",
                   textAlign: "center",
@@ -1313,7 +1894,7 @@ export default function RegistrationDrawer({
           >
             <button
               type="button"
-              onClick={() => setStep(1)}
+              className="rd-btn iw-press" onClick={() => goStep(1)}
               style={{
                 padding: "12px 16px",
                 borderRadius: "999px",
@@ -1329,8 +1910,8 @@ export default function RegistrationDrawer({
             </button>
             <button
               type="button"
-              disabled={!isTeamValid}
-              onClick={() => setStep(3)}
+              className="rd-btn iw-press" disabled={!isTeamValid}
+              onClick={() => goStep(3)}
               style={{
                 flex: 1,
                 padding: "12px 18px",
@@ -1377,7 +1958,7 @@ export default function RegistrationDrawer({
             />
             <button
               type="button"
-              onClick={() => setStep(extraCount > 0 ? 2 : 1)}
+              className="rd-btn iw-press" onClick={() => goStep(extraCount > 0 ? 2 : 1)}
               style={{
                 padding: "8px 16px",
                 borderRadius: "999px",
@@ -1393,7 +1974,7 @@ export default function RegistrationDrawer({
             </button>
           </div>
         )}
-      </motion.aside>
+      </aside>
     </div>
   );
 }

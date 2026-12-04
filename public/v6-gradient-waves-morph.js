@@ -1,3 +1,22 @@
+/* ieee-week runtime flags (shared by all parts) */
+window.__v6Env = (function () {
+  var mm = function (q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
+  var KEY = 'ieeeWeekIntroSeen';
+  return {
+    reduced: mm('(prefers-reduced-motion: reduce)'),
+    lowPower: mm('(pointer: coarse)') || window.innerWidth < 768,
+    markIntroSeen: function () { try { sessionStorage.setItem(KEY, '1'); } catch (e) {} },
+    shouldSkipIntro: function () {
+      if (mm('(prefers-reduced-motion: reduce)')) return true;
+      try {
+        if (window.location.hash && window.location.hash.length > 1) return true;
+        if (new URLSearchParams(window.location.search).get('skipintro') === '1') return true;
+      } catch (e) {}
+      try { return sessionStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+    }
+  };
+})();
+
 
 // =========================================================================
 // PART 1: EXACT ORIGINAL 3D CINEMATIC EXPERIENCE (SCENE 0 -> SCENE 4)
@@ -255,6 +274,7 @@
         if (introFinished) return;
         introFinished = true;
         lastInputAt = performance.now();
+        window.__v6Env.markIntroSeen();
         clearIntroTimers();
 
         const overlay = document.getElementById('intro-overlay');
@@ -1215,7 +1235,7 @@
       }
 
       function animate(time) {
-        if (cinematicPaused) {
+        if (cinematicPaused || document.hidden) {
           cinematicRafId = 0;
           return;
         }
@@ -3070,8 +3090,24 @@
         refreshAllVisuals();
         initSparks();
         bindInteractions();
-        playIntroSequence();
+        if (window.__v6Env.shouldSkipIntro()) {
+          // Already seen this session (or hash / ?skipintro=1 / reduced motion): go straight to the main page
+          introFinished = true;
+          const introOverlay = document.getElementById('intro-overlay');
+          if (introOverlay) { introOverlay.style.display = 'none'; introOverlay.style.opacity = '0'; }
+          setTimeout(() => {
+            if (typeof window.__triggerV3HeroTransition === 'function') window.__triggerV3HeroTransition(true);
+          }, 0);
+        } else {
+          playIntroSequence();
+        }
         cinematicRafId = requestAnimationFrame(animate);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !cinematicPaused && !cinematicRafId) {
+            lastFrameTime = 0;
+            cinematicRafId = requestAnimationFrame(animate);
+          }
+        });
 
         // Hydrate any saved media asynchronously without blocking initial render
         loadMediaFromDB().then((loaded) => {
@@ -3100,6 +3136,17 @@
   const measureCanvas = document.createElement("canvas");
   const measureCtx = measureCanvas.getContext("2d");
 
+  // Hero wordmark layout. Portrait phones stack "IEEE" over "WEEK" so the lockup fills the screen.
+  // The WebGL text texture, its shader box and the DOM fly-in bridge all read this so they line up.
+  // aspect = box height / width; mainY, subY = line centres as a fraction of box height;
+  // lineGap = distance between the two stacked line centres (fraction of box height).
+  function heroWordmarkLayout() {
+    const stacked = window.innerWidth < 768 && window.innerHeight > window.innerWidth;
+    return stacked
+      ? { stacked, aspect: 0.95, fit: "WEEK", fitWidth: 0.84, mainY: 0.43, lineGap: 0.3, subY: 0.85 }
+      : { stacked, aspect: 0.42, fit: "IEEE WEEK", fitWidth: 0.76, mainY: 0.42, lineGap: 0, subY: 0.74 };
+  }
+
   let transitionTimers = [];
   let wordmarkAlpha = 0.0;
   let wordmarkAlphaAnim = null;
@@ -3120,7 +3167,8 @@
     const rect = heroCanvas.getBoundingClientRect();
     const cssW = rect.width || window.innerWidth;
     const cssH = rect.height || window.innerHeight;
-    const boxH = cssW * 0.42;
+    const layout = heroWordmarkLayout();
+    const boxH = cssW * layout.aspect;
 
     const dpr = Math.min(window.devicePixelRatio||1,1.5);
     const texW = Math.max(512, Math.min(2048, window.innerWidth * dpr));
@@ -3128,8 +3176,8 @@
 
     let texFontSize = texW * 0.16;
     measureCtx.font = `800 ${texFontSize}px "Cinzel", serif`;
-    const measured = measureCtx.measureText("IEEE WEEK").width || 1;
-    texFontSize = texFontSize * ((texW * 0.76) / measured);
+    const measured = measureCtx.measureText(layout.fit).width || 1;
+    texFontSize = texFontSize * ((texW * layout.fitWidth) / measured);
 
     const mainFontPx = texFontSize * scaleToCss;
     const texSubSize = Math.max(14, texFontSize * 0.22);
@@ -3151,8 +3199,17 @@
     const subEl = morphTitle.querySelector(".morph-sub");
     const lineEls = morphTitle.querySelectorAll(".morph-sub-line");
 
-    if (mainEl) mainEl.style.fontSize = `${mainFontPx}px`;
-    if (subRowEl) subRowEl.style.gap = `${lineGapPx}px`;
+    if (mainEl) {
+      mainEl.style.fontSize = `${mainFontPx}px`;
+      mainEl.innerHTML = layout.stacked ? "IEEE<br>WEEK" : "IEEE WEEK";
+      mainEl.style.top = `${layout.mainY * 100}%`;
+      mainEl.style.textAlign = "center";
+      mainEl.style.lineHeight = layout.stacked ? `${(layout.lineGap * boxH) / mainFontPx}` : "";
+    }
+    if (subRowEl) {
+      subRowEl.style.gap = `${lineGapPx}px`;
+      subRowEl.style.top = `${layout.subY * 100}%`;
+    }
     if (subEl) subEl.style.fontSize = `${subFontPx}px`;
     lineEls.forEach((line) => {
       line.style.width = `${lineLenPx}px`;
@@ -3161,8 +3218,8 @@
 
     return {
       centerX,
-      mainCenterY: centerY + (0.42 - 0.5) * boxH,
-      mainWidth: cssW * 0.76,
+      mainCenterY: centerY + (layout.mainY - 0.5) * boxH,
+      mainWidth: cssW * layout.fitWidth,
     };
   }
 
@@ -3186,9 +3243,10 @@
     wordmarkAlphaAnim = requestAnimationFrame(tick);
   }
 
-  window.__triggerV3HeroTransition = function () {
+  window.__triggerV3HeroTransition = function (instant) {
     if (window.__v3TransitionStarted) return;
     window.__v3TransitionStarted = true;
+    if (window.__v6Env) window.__v6Env.markIntroSeen();
     clearTransitionTimers();
     if (typeof window.__cinematicPause === "function") window.__cinematicPause();
 
@@ -3206,6 +3264,22 @@
       target = syncMorphTitleToWebGLTarget();
     } catch (err) {
       console.error(err);
+    }
+
+    // Intro already seen / skipped: land straight on the finished hero, no fly-in from a standing start.
+    if (instant === true) {
+      if (scrollTitleBlock) scrollTitleBlock.style.opacity = "0";
+      if (pageWrapper) pageWrapper.setAttribute("data-loader", "done");
+      document.body.classList.add("is-ready");
+      if (cinematicRoot) { cinematicRoot.classList.add("fade-out"); cinematicRoot.style.display = "none"; }
+      if (morphTitle) morphTitle.style.display = "none";
+      wordmarkAlpha = 1.0;
+      try {
+        const h = window.location.hash;
+        const el = h && h.length > 1 ? document.getElementById(decodeURIComponent(h.slice(1))) : null;
+        if (el) el.scrollIntoView({ behavior: "auto", block: "start" });
+      } catch (err) { /* ignore */ }
+      return;
     }
 
     let dx = 0;
@@ -3288,6 +3362,12 @@
         }
         if (morphTitle) morphTitle.style.display = "none";
         wordmarkAlpha = 1.0;
+        // Deep link (#events etc.): land on the requested section once the page is unlocked
+        try {
+          const h = window.location.hash;
+          const el = h && h.length > 1 ? document.getElementById(decodeURIComponent(h.slice(1))) : null;
+          if (el) el.scrollIntoView({ behavior: "auto", block: "start" });
+        } catch (err) { /* ignore */ }
       }, 1750)
     );
   };
@@ -3340,6 +3420,8 @@
   let heroRafId = 0;
   let pointerNormX = 0;
   let pointerNormY = 0;
+  let heroStaticFrames = 0;
+  let lastTime = performance.now();
 
   // --- Lush Silk Gradient Waves Background (WebGL2 + Canvas2D fallback) ---
   const wavesCanvas = document.getElementById("gradient-waves-canvas");
@@ -3492,11 +3574,20 @@
     wavesCanvas.height = Math.floor(window.innerHeight * dpr);
   }
 
+  const V6_ENV = window.__v6Env || { reduced: false, lowPower: false };
+  let wavesLastDraw = 0;
+  let wavesStaticFrames = 0;
   function renderGradientWaves(now) {
-    if (!v3Active || (wavesCanvas && !wavesCanvas.isConnected)) {
+    if (!v3Active || document.hidden || (wavesCanvas && !wavesCanvas.isConnected)) {
       wavesRafId = 0;
       return;
     }
+    // Phones: ~30fps. Reduced motion: paint a couple of frames, then hold still.
+    if (V6_ENV.lowPower && now - wavesLastDraw < 32) {
+      wavesRafId = requestAnimationFrame(renderGradientWaves);
+      return;
+    }
+    wavesLastDraw = now;
     if (wavesGl && wavesProg && wavesCanvas) {
       wavesGl.viewport(0, 0, wavesCanvas.width, wavesCanvas.height);
       wavesGl.useProgram(wavesProg);
@@ -3520,8 +3611,25 @@
       wavesFallbackCtx.fillStyle = grad;
       wavesFallbackCtx.fillRect(0, 0, w, h);
     }
+    if (V6_ENV.reduced && ++wavesStaticFrames > 3) {
+      wavesRafId = 0;
+      return;
+    }
     wavesRafId = requestAnimationFrame(renderGradientWaves);
   }
+
+  // Restart paused loops (tab visible again / canvas resized in reduced-motion mode)
+  function resumeV3Loops() {
+    if (!v3Active || document.hidden) return;
+    wavesStaticFrames = 0;
+    heroStaticFrames = 0;
+    if (!wavesRafId) wavesRafId = requestAnimationFrame(renderGradientWaves);
+    if (v3HeroVisible && !heroRafId) {
+      lastTime = performance.now();
+      heroRafId = requestAnimationFrame(render);
+    }
+  }
+  document.addEventListener("visibilitychange", resumeV3Loops);
 
   resizeGradientWaves();
 
@@ -3658,6 +3766,7 @@
     uniform sampler2D u_disp;
     uniform sampler2D u_textTex;
     uniform float u_wordmarkAlpha;
+    uniform float u_textAspect;
 
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -3724,7 +3833,7 @@
       float fineGrain = hash(gl_FragCoord.xy + fract(u_time) * 17.0);
 
       // Center "IEEE WEEK" + "2026" lockup with powdery dithered edges + granular particle push
-      float textAspect = 0.42;
+      float textAspect = u_textAspect;
       float scatterAmt = 0.035 + fineGrain * 0.075;
       vec2 textUv = uv - disp * scatterAmt;
       vec2 tUv = vec2(textUv.x, (textUv.y - 0.5) / (textAspect * aspect.x) + 0.5);
@@ -3819,10 +3928,13 @@
   const textCanvas = document.createElement("canvas");
   const textCtx = textCanvas.getContext("2d");
   const textTexture = gl.createTexture();
+  let heroTextAspect = 0.42;
 
   function updateTextTexture() {
+    const layout = heroWordmarkLayout();
     const w = Math.max(512, Math.min(2048, window.innerWidth * window.devicePixelRatio));
-    const h = Math.max(256, Math.min(1024, Math.round(w * 0.42)));
+    const h = Math.max(256, Math.min(2048, Math.round(w * layout.aspect)));
+    heroTextAspect = h / w;
     textCanvas.width = w;
     textCanvas.height = h;
 
@@ -3834,15 +3946,20 @@
 
     let fontSize = w * 0.16;
     textCtx.font = `800 ${fontSize}px "Cinzel", serif`;
-    const measured = textCtx.measureText("IEEE WEEK").width;
-    fontSize = fontSize * ((w * 0.76) / measured);
+    const measured = textCtx.measureText(layout.fit).width;
+    fontSize = fontSize * ((w * layout.fitWidth) / measured);
     textCtx.font = `800 ${fontSize}px "Cinzel", serif`;
-    textCtx.fillText("IEEE WEEK", w / 2, h * 0.42);
+    if (layout.stacked) {
+      textCtx.fillText("IEEE", w / 2, h * (layout.mainY - layout.lineGap / 2));
+      textCtx.fillText("WEEK", w / 2, h * (layout.mainY + layout.lineGap / 2));
+    } else {
+      textCtx.fillText("IEEE WEEK", w / 2, h * layout.mainY);
+    }
 
     const subSize = Math.max(14, fontSize * 0.22);
     textCtx.font = `700 ${subSize}px "Space Grotesk", sans-serif`;
     const subText = "2  0  2  6";
-    const subY = h * 0.74;
+    const subY = h * layout.subY;
     textCtx.fillText(subText, w / 2, subY);
 
     const subWidth = textCtx.measureText(subText).width;
@@ -3866,12 +3983,13 @@
   }
 
   function resize() {
-    const dpr = Math.min(Math.min(window.devicePixelRatio||1,1.5), 2);
+    const dpr = V6_ENV.lowPower ? 1 : Math.min(Math.min(window.devicePixelRatio||1,1.5), 2);
     canvas.width = Math.floor(window.innerWidth * dpr);
     canvas.height = Math.floor(window.innerHeight * dpr);
     resizeGradientWaves();
     updateTextTexture();
     syncMorphTitleToWebGLTarget();
+    if (V6_ENV.reduced) resumeV3Loops();
   }
 
   let sizedW = window.innerWidth;
@@ -3899,7 +4017,7 @@
   const splatQueue = [];
 
   window.addEventListener("pointermove", (e) => {
-    if (!v3Active || e.pointerType === "touch") return;
+    if (!v3Active || e.pointerType === "touch" || V6_ENV.reduced) return;
     const x = e.clientX / window.innerWidth;
     const y = 1.0 - e.clientY / window.innerHeight;
     pointerNormX = x - 0.5;
@@ -3918,6 +4036,31 @@
     document.documentElement.style.setProperty("--px", pointerNormX.toFixed(4));
     document.documentElement.style.setProperty("--py", pointerNormY.toFixed(4));
   }, { passive: true });
+
+  // Finger drag on phones stirs the wordmark just like a mouse does on desktop.
+  const touchPoint = (e) => {
+    const t = e.touches && e.touches[0];
+    if (!t || !v3Active || V6_ENV.reduced) return null;
+    return { x: t.clientX / window.innerWidth, y: 1.0 - t.clientY / window.innerHeight };
+  };
+  window.addEventListener("touchstart", (e) => {
+    const p = touchPoint(e);
+    if (p) { lastX = p.x; lastY = p.y; }
+  }, { passive: true });
+  window.addEventListener("touchmove", (e) => {
+    const p = touchPoint(e);
+    if (!p) return;
+    if (v3HeroVisible && lastX !== null) {
+      const dx = (p.x - lastX) * 28.0;
+      const dy = (p.y - lastY) * 28.0;
+      if (Math.abs(dx) + Math.abs(dy) > 0.001) splatQueue.push({ x: p.x, y: p.y, dx, dy });
+    }
+    lastX = p.x;
+    lastY = p.y;
+  }, { passive: true });
+  const touchEnd = () => { lastX = null; lastY = null; };
+  window.addEventListener("touchend", touchEnd, { passive: true });
+  window.addEventListener("touchcancel", touchEnd, { passive: true });
 
   window.__resizeV3Canvases = resize;
   window.__onV3MorphEnter = function () {
@@ -3945,7 +4088,8 @@
     const next = Boolean(visible);
     if (next === v3HeroVisible) return;
     v3HeroVisible = next;
-    if (v3Active && v3HeroVisible && !heroRafId) {
+    try { window.dispatchEvent(new CustomEvent("v6:herovisible", { detail: { visible: next } })); } catch (err) { /* ignore */ }
+    if (v3Active && v3HeroVisible && !heroRafId && !document.hidden) {
       lastTime = performance.now();
       heroRafId = requestAnimationFrame(render);
     }
@@ -3959,6 +4103,10 @@
     let targetY = -100;
     let ringX = -100;
     let ringY = -100;
+    let cursorRafPaused = false;
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && cursorRafPaused) { cursorRafPaused = false; requestAnimationFrame(tickCursor); }
+    });
 
     window.addEventListener("pointermove", (e) => {
       targetX = e.clientX;
@@ -3980,6 +4128,7 @@
     });
 
     function tickCursor() {
+      if (document.hidden) { cursorRafPaused = true; return; }
       ringX += (targetX - ringX) * 0.18;
       ringY += (targetY - ringY) * 0.18;
       cursorRing.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
@@ -4015,10 +4164,8 @@
     disp.swap();
   }
 
-  let lastTime = performance.now();
-
   function render(now) {
-    if (!v3Active || !v3HeroVisible) {
+    if (!v3Active || !v3HeroVisible || document.hidden) {
       heroRafId = 0;
       return;
     }
@@ -4103,12 +4250,27 @@
     gl.bindTexture(gl.TEXTURE_2D, textTexture);
     gl.uniform1i(gl.getUniformLocation(displayProg, "u_textTex"), 2);
     gl.uniform1f(gl.getUniformLocation(displayProg, "u_wordmarkAlpha"), wordmarkAlpha);
+    gl.uniform1f(gl.getUniformLocation(displayProg, "u_textAspect"), heroTextAspect);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.0, 0.0, 0.0, 0.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
+    if (V6_ENV.reduced && wordmarkAlpha >= 1 && ++heroStaticFrames > 4) {
+      heroRafId = 0;
+      return;
+    }
+    if (V6_ENV.lowPower) {
+      // ~30fps on phones
+      const t0 = now;
+      const wait = (t) => {
+        if (t - t0 < 30) heroRafId = requestAnimationFrame(wait);
+        else heroRafId = requestAnimationFrame(render);
+      };
+      heroRafId = requestAnimationFrame(wait);
+      return;
+    }
     heroRafId = requestAnimationFrame(render);
   }
 })();

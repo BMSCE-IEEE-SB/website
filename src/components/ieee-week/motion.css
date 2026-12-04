@@ -1,0 +1,67 @@
+/* IEEE Week shared motion language. One set of curves + durations used everywhere. */
+:root {
+  --iw-ease-out: cubic-bezier(0.22, 1, 0.36, 1);      /* default: things arriving / settling */
+  --iw-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);   /* things moving between places */
+  --iw-ease-in: cubic-bezier(0.64, 0, 0.78, 0);       /* things leaving */
+  /* Springy overshoot, approximated with linear() (supported by modern Chromium/Safari/Firefox). */
+  --iw-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077,
+    1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%,
+    1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1
+  );
+  --iw-dur-fast: 160ms;   /* presses, hovers, toggles */
+  --iw-dur-base: 280ms;   /* most transitions */
+  --iw-dur-slow: 520ms;   /* drawers, shared-element flights, reveals */
+  --iw-stagger: 55ms;     /* delay step between siblings in a staggered reveal */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --iw-dur-fast: 1ms;
+    --iw-dur-base: 1ms;
+    --iw-dur-slow: 1ms;
+    --iw-stagger: 0ms;
+    --iw-spring: linear;
+  }
+}
+
+/* Reusable press feedback: add class "iw-press" to any tappable. */
+.iw-press {
+  transition: transform var(--iw-dur-fast) var(--iw-ease-out), filter var(--iw-dur-fast) var(--iw-ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.iw-press:active { transform: scale(0.97); filter: brightness(1.06); }
+
+/* Reusable staggered reveal: set style="--i: <index>" on each child, add class "iw-reveal". */
+@keyframes iw-reveal-in {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.iw-reveal {
+  animation: iw-reveal-in var(--iw-dur-slow) var(--iw-ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--iw-stagger));
+}
+
+/* Soft variant: the animation does not hold a transform after it ends (for elements that also scale/tilt). */
+.iw-reveal.iw-reveal--soft { animation-fill-mode: backwards; }
+
+/* Shimmer skeleton block */
+@keyframes iw-shimmer-move { to { background-position: -200% 0; } }
+.iw-skel {
+  border-radius: 10px;
+  background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.05) 70%);
+  background-size: 200% 100%;
+  animation: iw-shimmer-move 1.4s linear infinite;
+}
+
+/* ---- View transitions: poster flies into the drawer; the page itself barely changes ---- */
+::view-transition-group(iw-poster) {
+  animation-duration: var(--iw-dur-slow);
+  animation-timing-function: var(--iw-ease-in-out);
+}
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: iw-vt-fade 140ms linear both; }
+@keyframes iw-vt-fade { from { opacity: 0.6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

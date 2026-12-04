@@ -20,8 +20,8 @@ set ieee_registration_cost = case id
   when 'iw-derive-or-doom' then 70
   when 'iw-bid-wars' then 70
   when 'iw-breach-and-extract' then 70
-  when 'iw-root-to-revenue' then 85
-  when 'iw-rappelling' then 0
+  when 'iw-root-to-revenue' then 70
+  when 'iw-rappelling' then 60
   when 'iw-cybersmart' then 0
   else coalesce(registration_cost, 0)
 end

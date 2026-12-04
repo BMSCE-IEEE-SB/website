@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Script from "next/script";
 import FlexCarousel from "../../components/ieee-week/FlexCarousel";
@@ -9,7 +9,25 @@ import RegistrationDrawer, {
   type PaymentConfig,
   type RegisterableEvent,
 } from "../../components/ieee-week/RegistrationDrawer";
+import ScheduleView, { type EventsStatus } from "../../components/ieee-week/ScheduleView";
+import type { WeekEvent } from "../../components/ieee-week/scheduleUtils";
+import { haptic, posterTransition } from "../../components/ieee-week/motion";
+import "../../components/ieee-week/motion.css";
+import "../../components/ieee-week/ieee-week-mobile.css";
 import { V6_BODY_HTML } from "./v6Markup";
+
+/** The on-screen poster <img> for an event (deck card or schedule thumb), if any is visible. */
+function findPoster(id: unknown): HTMLElement | null {
+  if (id === undefined || id === null) return null;
+  const els = document.querySelectorAll<HTMLElement>(`[data-iw-poster="${CSS.escape(String(id))}"]`);
+  for (const el of Array.from(els)) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) {
+      return el;
+    }
+  }
+  return null;
+}
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
 const FlexCarouselView = FlexCarousel as unknown as React.ComponentType<Record<string, unknown>>;
@@ -20,27 +38,53 @@ export default function HomePage() {
   const [v3Active, setV3Active] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
-  const [events, setEvents] = useState<RegisterableEvent[]>([]);
+  const [events, setEvents] = useState<WeekEvent[]>([]);
+  const [status, setStatus] = useState<EventsStatus>("loading");
+  const [fetchTick, setFetchTick] = useState(0);
+  const [scheduleNode, setScheduleNode] = useState<HTMLElement | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | undefined>(undefined);
   const [selectedEvent, setSelectedEvent] = useState<RegisterableEvent | null>(null);
+  const lastCardRef = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/events/week", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("bad status"))))
       .then((data) => {
-        if (!cancelled && Array.isArray(data?.events)) {
-          setEvents(data.events);
-        }
-        if (!cancelled && data?.paymentConfig) {
-          setPaymentConfig(data.paymentConfig);
-        }
+        if (cancelled) return;
+        if (!Array.isArray(data?.events)) throw new Error("bad payload");
+        setEvents(data.events);
+        if (data?.paymentConfig) setPaymentConfig(data.paymentConfig);
+        setStatus("ok");
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
     return () => {
       cancelled = true;
     };
+  }, [fetchTick]);
+
+  const retryEvents = useCallback(() => {
+    setStatus("loading");
+    setFetchTick((n) => n + 1);
   }, []);
+
+  const openRegister = useCallback((ev: WeekEvent) => {
+    haptic(10);
+    posterTransition(
+      findPoster(ev.id),
+      () => {
+        setSelectedEvent(ev);
+        setRegOpen(true);
+      },
+      "open"
+    );
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    posterTransition(findPoster(selectedEvent?.id), () => setRegOpen(false), "close");
+  }, [selectedEvent]);
 
   const carouselItems = useMemo(
     () =>
@@ -73,6 +117,8 @@ export default function HomePage() {
       attributes: true,
       attributeFilter: ["class"],
     });
+
+    setScheduleNode(document.getElementById("ieee-schedule-mount"));
 
     const el = document.getElementById("v6-morph-flex-carousel");
     if (el) {
@@ -194,7 +240,16 @@ export default function HomePage() {
       }
     };
 
-    const onScroll = () => syncTarget(false);
+    // Phones: tuck the fixed top pills away while scrolling down, bring them back on scroll up
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      syncTarget(false);
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) > 6) {
+        document.body.classList.toggle("iw-chrome-away", y > lastY && y > 120);
+        lastY = y;
+      }
+    };
     let lastWidth = window.innerWidth;
     const onResize = () => {
       setIsMobile(window.innerWidth < 768);
@@ -222,6 +277,17 @@ export default function HomePage() {
       window.scrollTo({ top: eventsSection.offsetTop, behavior: "smooth" });
     };
 
+    const onScheduleClick = (e: Event) => {
+      const t = (e.target as HTMLElement | null)?.closest("[data-schedule-link]");
+      if (!t) return;
+      const sched = document.getElementById("ieee-schedule");
+      if (sched) {
+        const top = sched.getBoundingClientRect().top + window.scrollY - 12;
+        window.scrollTo({ top, behavior: "smooth" });
+      }
+    };
+    document.addEventListener("click", onScheduleClick);
+
     const onBackToHero = () => {
       if (!track) return;
       window.scrollTo({ top: track.offsetTop, behavior: "smooth" });
@@ -233,14 +299,22 @@ export default function HomePage() {
 
     return () => {
       observer.disconnect();
+      document.removeEventListener("click", onScheduleClick);
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", onScroll);
+      document.body.classList.remove("iw-chrome-away");
       window.removeEventListener("resize", onResize);
       heroScrollCue?.removeEventListener("click", onScrollCue);
       aboutToEventsBtn?.removeEventListener("click", onAboutToEvents);
       toWordmarkBtn?.removeEventListener("click", onBackToHero);
     };
   }, []);
+
+  useEffect(() => {
+    const el = document.getElementById("v6-morph-flex-carousel");
+    if (!mountNode || !el) return;
+    el.style.height = isMobile ? "" : "clamp(340px, 64vh, 640px)";
+  }, [mountNode, isMobile]);
 
   return (
     <>
@@ -254,9 +328,9 @@ export default function HomePage() {
             waveSpeed={0.03}
             disableAnimation={!v3Active}
             enableMouseInteraction={true}
-            mouseRadius={0.06}
+            mouseRadius={isMobile ? 0.16 : 0.06}
             colorNum={4}
-            pixelSize={isMobile ? 2 : 1}
+            pixelSize={1}
             scale={1.5}
             dpr={1}
           />,
@@ -264,7 +338,18 @@ export default function HomePage() {
         )}
       {mountNode &&
         createPortal(
-          carouselItems.length > 0 ? (
+          status === "loading" ? (
+            <div className="flex h-full w-full items-center justify-center text-sm uppercase tracking-widest text-[#f4c44e]/75">
+              Loading events...
+            </div>
+          ) : status === "error" ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-sm text-[#f4c44e]/85">
+              <span>Couldn&apos;t load events.</span>
+              <button type="button" className="iw-btn iw-btn--gold iw-press" onClick={retryEvents}>
+                Retry
+              </button>
+            </div>
+          ) : carouselItems.length > 0 ? (
             <div className="w-full h-full cursor-pointer">
               <FlexCarouselView
                 items={carouselItems}
@@ -280,7 +365,13 @@ export default function HomePage() {
                 tilt={isMobile ? 0 : undefined}
                 dispersion={isMobile ? 0 : undefined}
                 squeeze={isMobile ? 0 : 0.2}
+                onChange={(idx: number) => {
+                  // A detent tick per poster that snaps into the centre (skip the initial settle)
+                  if (lastCardRef.current !== null && lastCardRef.current !== idx) haptic(6);
+                  lastCardRef.current = idx;
+                }}
                 onSelect={(_idx: number, item: { event?: RegisterableEvent }) => {
+                  haptic(10);
                   setSelectedEvent(item?.event ?? null);
                   setRegOpen(true);
                 }}
@@ -293,9 +384,15 @@ export default function HomePage() {
           ),
           mountNode
         )}
+      {scheduleNode &&
+        createPortal(
+          <ScheduleView events={events} status={status} onRetry={retryEvents} onRegister={openRegister} />,
+          scheduleNode
+        )}
       <RegistrationDrawer
         isOpen={regOpen}
-        onClose={() => setRegOpen(false)}
+        onClose={closeDrawer}
+        sharedPosterName="iw-poster"
         events={events}
         selectedEvent={selectedEvent}
         paymentConfig={paymentConfig}

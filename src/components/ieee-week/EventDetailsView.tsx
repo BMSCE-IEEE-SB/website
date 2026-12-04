@@ -9,6 +9,7 @@ import {
   IndianRupee,
   Mail,
   MapPin,
+  Phone,
   Sparkles,
   Tag,
   Ticket,
@@ -33,6 +34,13 @@ interface DetailedEvent extends RegisterableEvent {
   track?: string;
   posterSrc?: string;
   coordinators?: string[];
+  poc_contacts?: PocContact[];
+}
+
+interface PocContact {
+  name: string;
+  phone?: string;
+  role?: string;
 }
 
 export default function EventDetailsView({ eventId }: { eventId: string }) {
@@ -108,6 +116,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
         : `${minTeam} Members`
       : `${minTeam}–${maxTeam} Members`;
 
+  const pocPeople = (event?.poc_contacts ?? []).filter((p) => p && String(p.name ?? "").trim());
   const pocs =
     event?.coordinators && event.coordinators.length > 0
       ? event.coordinators
@@ -546,7 +555,45 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                   Point of Contact (Event Coordinators)
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                  {pocs.map((email) => (
+                  {pocPeople.map((p) => {
+                    const phone = String(p.phone ?? "").replace(/\s+/g, "");
+                    const pillStyle = {
+                      display: "inline-flex",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "4px 8px",
+                      padding: "7px 14px",
+                      borderRadius: "999px",
+                      border: "1px solid rgba(244, 196, 78, 0.28)",
+                      background: "rgba(28, 4, 13, 0.65)",
+                      color: "#f7f0dc",
+                      fontSize: "12.5px",
+                      textDecoration: "none",
+                      textTransform: "none",
+                    } as const;
+                    const inner = (
+                      <>
+                        <Phone size={12} color="#f4c44e" />
+                        <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{p.name}</span>
+                        {p.role ? (
+                          <span style={{ opacity: 0.6, fontSize: "11px", whiteSpace: "nowrap" }}>
+                            {p.role === "Event coordinator" ? "Coordinator" : p.role}
+                          </span>
+                        ) : null}
+                        {phone ? <span style={{ color: "#f4c44e", whiteSpace: "nowrap" }}>{phone}</span> : null}
+                      </>
+                    );
+                    return phone ? (
+                      <a key={`${p.name}-${phone}`} href={`tel:${phone}`} style={pillStyle} aria-label={`Call ${p.name}, ${p.role ?? "contact"}, ${phone}`}>
+                        {inner}
+                      </a>
+                    ) : (
+                      <span key={p.name} style={pillStyle}>
+                        {inner}
+                      </span>
+                    );
+                  })}
+                  {pocPeople.length === 0 && pocs.map((email) => (
                     <a
                       key={email}
                       href={`mailto:${email}`}

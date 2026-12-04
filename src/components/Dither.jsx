@@ -399,6 +399,11 @@ const Dither = ({
       presence: 0,
       reveal: settingsRef.current.intro && !reduce ? 0 : 1
     };
+    // Phones/tablets: cap to ~30fps and render at 1x so the background stays cheap
+    const lowPower =
+      window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768;
+    const FRAME_MS = 1000 / 30 - 2;
+    let lastDrawn = 0;
     let raf = 0;
     let last = 0;
     let visible = true;
@@ -490,8 +495,13 @@ const Dither = ({
     const frame = now => {
       raf = 0;
       if (!visible || document.hidden) return;
+      if (lowPower && lastDrawn && now - lastDrawn < FRAME_MS) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDrawn = now;
       const s = settingsRef.current;
-      const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
+      const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : lowPower ? 1 / 30 : 1 / 60;
       last = now;
       if (!s.disableAnimation && !reduce) state.time += dt;
 
@@ -551,7 +561,7 @@ const Dither = ({
       const s = settingsRef.current;
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
-      const ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(s.dpr || window.devicePixelRatio || 1, lowPower ? 1 : 2);
       view.width = width;
       view.height = height;
       canvas.width = Math.max(1, Math.round(width * ratio));
@@ -580,7 +590,7 @@ const Dither = ({
     let scrolledAt = -Infinity;
 
     const onPointerMove = event => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch' || lowPower) return;
       locate(event);
       wake();
     };
@@ -637,6 +647,18 @@ const Dither = ({
       pointer.inside = false;
     };
 
+    // Finger drag (including while the page scrolls): the background follows the touch point.
+    // Pointer events are cancelled once the browser starts panning, touch events are not.
+    const onTouch = event => {
+      const t = event.touches[0];
+      if (!t) return;
+      locate(t);
+      wake();
+    };
+    const onTouchEnd = () => {
+      pointer.inside = false;
+    };
+
     const onVisibility = () => {
       last = 0;
       wake();
@@ -657,6 +679,10 @@ const Dither = ({
     window.addEventListener('pointerup', onPointerUp, { passive: true });
     window.addEventListener('pointercancel', onPointerCancel, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('touchstart', onTouch, { passive: true });
+    window.addEventListener('touchmove', onTouch, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
     resize();
@@ -683,6 +709,10 @@ const Dither = ({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('touchstart', onTouch);
+      window.removeEventListener('touchmove', onTouch);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       gl.deleteProgram(wave.program);

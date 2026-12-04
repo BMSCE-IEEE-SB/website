@@ -5,6 +5,7 @@ import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion,
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowRight02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 
+import { haptic } from './motion';
 import './SlideCommit.css';
 
 const PAD = 4;
@@ -242,6 +243,10 @@ export default function SlideCommit({
     }
     const next = clamp(at - g.grab, 0, TRAVEL);
     if (Math.abs(next - x.get()) > 0.5) g.moved = true;
+    // A click as the handle locks into the end, so letting go feels like a sure thing
+    const armed = next >= TRAVEL;
+    if (armed && !g.armed) haptic(14);
+    g.armed = armed;
     g.hist.push([e.timeStamp, next]);
     if (g.hist.length > 4) g.hist.shift();
     x.set(next);

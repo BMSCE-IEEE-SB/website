@@ -8,7 +8,8 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: contain;
+  /* x only: "contain" on both axes stopped vertical swipes on a poster from scrolling the page */
+  overscroll-behavior-x: contain;
   outline: none;
 }
 

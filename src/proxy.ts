@@ -43,6 +43,13 @@ export function proxy(request: NextRequest) {
     if (pathname.startsWith('/register-week') || pathname.startsWith('/ieee-week')) {
       return NextResponse.next();
     }
+    // Short event links: rweek.bmsceieee.com/iw-regen shows the same page as /register-week/iw-regen
+    const shortEvent = pathname.match(/^\/(iw-[a-z0-9-]+)\/?$/i);
+    if (shortEvent) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = `/register-week/${shortEvent[1]}`;
+      return NextResponse.rewrite(rewriteUrl);
+    }
   }
 
   // Active registration & membership workflow paths

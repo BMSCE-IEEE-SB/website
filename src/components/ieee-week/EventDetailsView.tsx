@@ -575,16 +575,11 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                       <>
                         <Phone size={12} color="#f4c44e" />
                         <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{p.name}</span>
-                        {p.role ? (
-                          <span style={{ opacity: 0.6, fontSize: "11px", whiteSpace: "nowrap" }}>
-                            {p.role === "Event coordinator" ? "Coordinator" : p.role}
-                          </span>
-                        ) : null}
                         {phone ? <span style={{ color: "#f4c44e", whiteSpace: "nowrap" }}>{phone}</span> : null}
                       </>
                     );
                     return phone ? (
-                      <a key={`${p.name}-${phone}`} href={`tel:${phone}`} style={pillStyle} aria-label={`Call ${p.name}, ${p.role ?? "contact"}, ${phone}`}>
+                      <a key={`${p.name}-${phone}`} href={`tel:${phone}`} style={pillStyle} aria-label={`Call ${p.name}, ${phone}`}>
                         {inner}
                       </a>
                     ) : (

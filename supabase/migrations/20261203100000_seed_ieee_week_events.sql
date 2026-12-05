@@ -193,7 +193,7 @@ values
     '2026-12-11',
     '2:00 PM - 5:00 PM',
     'CR-504',
-    '/posters/ieee-week/breach-and-extract.jpg',
+    '/posters/ieee-week/breach-and-extract-v2.webp',
     'A three-round elimination-based cybersecurity challenge where teams tackle rounds of general cybersecurity questions, a CTF-based breach investigation, and interrogate suspects to uncover the truth behind the attack on The Agency. (Fee: ₹100 Non-IEEE / ₹70 IEEE)',
     '/register-week/iw-breach-and-extract',
     false,

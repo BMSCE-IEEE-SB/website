@@ -322,6 +322,27 @@ window.__v6Env = (function () {
         playIntroSequence();
         if (!cinematicRafId) cinematicRafId = requestAnimationFrame(animate);
       };
+      // Re-enters the scroll scene without the keyboard boot; from here only the user's scrolling moves it.
+      window.__cinematicReturn = function (startAt, cruise) {
+        clearIntroTimers();
+        introFinished = true;
+        window.__v3TransitionStarted = false;
+        autoCruiseActive = Boolean(cruise); // like the end of the intro: plays on until the first scroll/touch/key
+        updateCruiseUI();
+        const overlay = document.getElementById('intro-overlay');
+        if (overlay) { overlay.style.display = 'none'; overlay.style.opacity = '0'; }
+        ['floating-hud', 'chapter-rail', 'scroll-cue'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.opacity = '1';
+        });
+        lastInputAt = performance.now();
+        // `startAt` 0 replays from the bushes rising; ~0.55 is the unfurled scroll just before the hand-off to the site.
+        targetProgress = startAt || 0;
+        currentProgress = startAt || 0;
+        cinematicPaused = false;
+        lastFrameTime = 0;
+        if (!cinematicRafId) cinematicRafId = requestAnimationFrame(animate);
+      };
       function playIntroSequence() {
         clearIntroTimers();
         introFinished = false;
@@ -1031,7 +1052,6 @@ window.__v6Env = (function () {
       let warmedBehindIntro = false;
       let lastInputAt = 0;
       let touchHeld = false;
-      const IDLE_RESUME_MS = 900;
       const CHAPTER_TARGETS = [0.00, 0.48, 0.96];
 
       function updateCruiseUI() {
@@ -1255,11 +1275,7 @@ window.__v6Env = (function () {
           return;
         }
 
-        // The scroll must never sit half-open: once input stops, carry on to the main page
-        if (!autoCruiseActive && !modalOpen && !touchHeld && time - lastInputAt > IDLE_RESUME_MS) {
-          autoCruiseActive = true;
-          updateCruiseUI();
-        }
+        // Auto-cruise only runs from the end of the intro until the first scroll/touch/key; after that only the user moves it.
 
         if (autoCruiseActive && !modalOpen) {
           if (targetProgress < 0.999) {
@@ -3379,29 +3395,52 @@ window.__v6Env = (function () {
     });
   }
 
+  // Leaves the site view and re-enters the cinematic: from the keyboard boot ("replay") or at the scroll scene ("scroll").
+  const returnToCinematic = (mode) => {
+    clearTransitionTimers();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    wordmarkAlpha = 0.0;
+    document.documentElement.classList.remove("v3-active");
+    document.body.classList.remove("v3-active", "is-ready");
+    if (pageWrapper) pageWrapper.setAttribute("data-loader", "loading");
+    if (v3Root) v3Root.setAttribute("aria-hidden", "true");
+    if (morphTitle) {
+      morphTitle.style.display = "none";
+      morphTitle.classList.remove("is-flying", "is-settled", "is-dissolving");
+    }
+    if (scrollTitleBlock) scrollTitleBlock.style.transition = "";
+    if (cinematicRoot) {
+      cinematicRoot.style.display = "block";
+      cinematicRoot.classList.remove("is-morphing-to-v3", "fade-out");
+    }
+    if (typeof window.__onV3MorphReplay === "function") window.__onV3MorphReplay();
+    if (mode === "scroll" && typeof window.__cinematicReturn === "function") window.__cinematicReturn(0, true);
+    else if (mode === "rewind" && typeof window.__cinematicReturn === "function") window.__cinematicReturn(0.55);
+    else if (typeof window.__cinematicReplay === "function") window.__cinematicReplay();
+  };
+
   const replayScrollBtn = document.getElementById("replay-scroll-btn");
-  if (replayScrollBtn) {
-    replayScrollBtn.addEventListener("click", () => {
-      clearTransitionTimers();
-      window.scrollTo({ top: 0, behavior: "instant" });
-      wordmarkAlpha = 0.0;
-      document.documentElement.classList.remove("v3-active");
-      document.body.classList.remove("v3-active", "is-ready");
-      if (pageWrapper) pageWrapper.setAttribute("data-loader", "loading");
-      if (v3Root) v3Root.setAttribute("aria-hidden", "true");
-      if (morphTitle) {
-        morphTitle.style.display = "none";
-        morphTitle.classList.remove("is-flying", "is-settled", "is-dissolving");
-      }
-      if (scrollTitleBlock) scrollTitleBlock.style.transition = "";
-      if (cinematicRoot) {
-        cinematicRoot.style.display = "block";
-        cinematicRoot.classList.remove("is-morphing-to-v3", "fade-out");
-      }
-      if (typeof window.__onV3MorphReplay === "function") window.__onV3MorphReplay();
-      if (typeof window.__cinematicReplay === "function") window.__cinematicReplay();
-    });
-  }
+  if (replayScrollBtn) replayScrollBtn.addEventListener("click", () => returnToCinematic("replay"));
+
+  const returnScrollBtn = document.getElementById("return-scroll-btn");
+  if (returnScrollBtn) returnScrollBtn.addEventListener("click", () => returnToCinematic("scroll"));
+
+  // Scrolling up past the very top of the site rewinds into the scroll scene, which you then control (deliberate scroll only:
+  // the page must already be at the top, and it takes a sustained upward push, so trackpad momentum doesn't trigger it).
+  let topPush = 0;
+  let atTopSince = 0;
+  window.addEventListener("scroll", () => {
+    if (window.scrollY > 2) { atTopSince = 0; topPush = 0; }
+    else if (!atTopSince) atTopSince = performance.now();
+  }, { passive: true });
+  window.addEventListener("wheel", (e) => {
+    if (!document.body.classList.contains("v3-active") || window.scrollY > 2 || document.body.classList.contains("modal-open")) { topPush = 0; return; }
+    if (e.deltaY >= 0) { topPush = 0; return; }
+    if (!atTopSince) atTopSince = performance.now();
+    if (performance.now() - atTopSince < 700) return;
+    topPush += -e.deltaY;
+    if (topPush > 320) { topPush = 0; atTopSince = 0; returnToCinematic("rewind"); }
+  }, { passive: true });
 
   const brandWordmarkLink = document.querySelector(".start-project a[href='#hero']");
   if (brandWordmarkLink) {

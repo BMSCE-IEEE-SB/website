@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowRight02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
@@ -264,7 +264,9 @@ export default function SlideCommit({
     if (x.get() >= TRAVEL) commit(false);
     else if (g.moved) goHome(velocityOf(g.hist));
   };
-  live.current = { move, up };
+  useLayoutEffect(() => {
+    live.current = { move, up };
+  });
 
   const onKeyDown = e => {
     if (disabled || phase === 'pending' || phase === 'done') return;

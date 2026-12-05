@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import './BounceCards.css';
 
@@ -73,9 +73,11 @@ export default function BounceCards({
     clickable: typeof onCardClick === 'function'
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
   const clickRef = useRef(onCardClick);
-  clickRef.current = onCardClick;
+  useLayoutEffect(() => {
+    settingsRef.current = settings;
+    clickRef.current = onCardClick;
+  });
 
   useEffect(() => {
     const root = rootRef.current;
@@ -85,7 +87,7 @@ export default function BounceCards({
     const bodies = [];
     const state = { hovered: -1, time: 0, layer: -1 };
     let raf = 0;
-    let last = performance.now();
+    let last = 0;
     let alive = true;
 
     const body = i => {
@@ -115,6 +117,7 @@ export default function BounceCards({
       raf = 0;
       if (!alive) return;
       const s = settingsRef.current;
+      if (!last) last = now;
       const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
       last = now;
       state.time += dt;
@@ -310,6 +313,7 @@ export default function BounceCards({
           style={{ zIndex: i + 1 }}
           {...(settings.clickable ? { role: 'button', tabIndex: 0, 'aria-label': card.alt || `Card ${i + 1}` } : null)}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           {card.src && <img src={card.src} alt={card.alt} draggable={false} />}
         </div>
       ))}

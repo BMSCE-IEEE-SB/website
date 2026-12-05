@@ -224,7 +224,7 @@ values
     '2026-12-11',
     '10:00 AM - 5:00 PM',
     'Mel CR-1 and 2',
-    '/posters/ieee-week/takeoff-to-tech.png',
+    '/posters/ieee-week/takeoff-to-tech-v2.webp',
     'Decode strategies from an expert, Develop a prototype in a 3-hour sprint, and Deliver your pitch to evaluators. (Fee: ₹150 Non-IEEE / ₹120 IEEE)',
     '/register-week/iw-takeoff-to-tech',
     false,
@@ -293,11 +293,11 @@ values
     'Derive or Doom',
     'hackathon',
     'PENTAGRAM - The Mathematical Society',
-    '2026-12-10',
+    '2026-12-11',
     '2:00 PM - 5:00 PM',
-    'CR-505',
+    'TBD',
     '',
-    'A 3 round event which drives the participants into the world of Mathlantis, where the fundamental analysis, logical reasoning, risk management and decision making of participants are evaluated. (Fee: ₹100 Non-IEEE / ₹70 IEEE)',
+    'A 3 round event which drives the participants into the world of Mathlantis, where the logical reasoning and decision making of participants are evaluated along with a blend of mystery and suspense. (Fee: ₹100 Non-IEEE / ₹70 IEEE)',
     '/register-week/iw-derive-or-doom',
     false,
     100,
@@ -454,7 +454,7 @@ update public.events set poc_contacts = '[
 ]'::jsonb where id = 'iw-derive-or-doom';
 
 update public.events set poc_contacts = '[
-  {"name":"Shreeja Samridhi","phone":"","role":"Event coordinator"},
+  {"name":"Shreeja Samridhi","phone":"7033694164","role":"Event coordinator"},
   {"name":"Nithyaneshwar","phone":"9943556666","role":"Lead"}
 ]'::jsonb where id = 'iw-protospark';
 
@@ -479,7 +479,7 @@ update public.events set poc_contacts = '[
 ]'::jsonb where id = 'iw-takeoff-to-tech';
 
 update public.events set poc_contacts = '[
-  {"name":"Deeptanshu Sarangi","phone":"","role":"Event coordinator"},
+  {"name":"Kavyadeep","phone":"8798536297","role":"Event coordinator"},
   {"name":"Shashwat","phone":"6395024768","role":"Lead"}
 ]'::jsonb where id = 'iw-breach-and-extract';
 

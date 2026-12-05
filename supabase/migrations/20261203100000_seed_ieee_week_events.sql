@@ -85,7 +85,7 @@ values
     '2026-12-11',
     '10:00 AM - 5:00 PM',
     'Mel CR-1 and 2',
-    '/posters/ieee-week/takeoff-to-tech.png',
+    '/posters/ieee-week/takeoff-to-tech-v2.webp',
     'Decode strategies from an expert, Develop a prototype in a 3-hour sprint, and Deliver your pitch to evaluators. (Fee: ₹150 Non-IEEE / ₹120 IEEE)',
     '/register-week/iw-takeoff-to-tech',
     false,

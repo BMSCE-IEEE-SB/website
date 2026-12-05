@@ -229,14 +229,6 @@ export default function XtremeTeamPage() {
             />
             <span className="text-[11px] font-semibold text-ink-soft">Region 10</span>
           </div>
-          {!team.vtools_verified && (
-            <Link
-              href="/ieeextreme/register"
-              className="btn btn-ghost bg-white border border-line text-xs font-semibold"
-            >
-              Edit Team Members
-            </Link>
-          )}
         </div>
       </div>
 

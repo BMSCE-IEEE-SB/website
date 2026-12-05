@@ -5,11 +5,13 @@
  *
  * Single switch for the annual membership drive. When the drive ends, set
  * `MEMBERSHIP_DRIVE_OPEN = false`:
- * - Front-page, header, footer, 404, chapter and login CTAs swap from
- *   "Become a member" to the IEEEXtreme 20.0 spotlight.
+ * - /membership/register becomes a plain account signup (any email, no
+ *   IEEE membership check) that lands on /account.
+ * - Front-page and footer CTAs swap from "Become a member" to
+ *   "Create account"; the header CTA points to IEEE Week.
  * - The member portal stays live (status tracking, resubmission, profile),
  *   but new-intake upsells ("Add chapters", "Continue registration") are
- *   replaced with IEEEXtreme links.
+ *   hidden.
  * - All membership UI stays in the codebase behind this flag — nothing is
  *   deleted, so reopening is a one-line change.
  *

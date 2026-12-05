@@ -36,6 +36,12 @@ const nextConfig: NextConfig = {
         destination: '/ieeextreme',
         permanent: true,
       },
+      // IEEEXtreme 20.0 team registration is closed; old links and emails land on the member portal.
+      {
+        source: '/ieeextreme/register',
+        destination: '/account',
+        permanent: false,
+      },
       {
         source: '/xtreme/:path*',
         destination: '/ieeextreme/:path*',

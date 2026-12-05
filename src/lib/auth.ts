@@ -425,8 +425,8 @@ export function updateLocalOrderReceipt(orderId: string, receipt_sent: boolean, 
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_ANNOUNCEMENT: Announcement = {
-  message: 'IEEEXtreme 20.0 squads are forming. Register your team before October 25.',
-  link_url: '/ieeextreme',
+  message: 'IEEE Week 2026 runs December 10–14. Explore the events.',
+  link_url: '/ieee-week',
   is_active: true,
 };
 

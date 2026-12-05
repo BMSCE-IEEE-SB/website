@@ -176,9 +176,6 @@ export default function XtremeTeamPage() {
           </p>
           {error && <Alert tone="error">{error}</Alert>}
           <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
-            <Link href="/ieeextreme/register" className="btn btn-primary text-xs font-bold">
-              Register a New Team
-            </Link>
             <Link href="/ieeextreme" className="btn btn-ghost text-xs border border-line">
               Back to IEEEXtreme
             </Link>

@@ -10,8 +10,8 @@ describe('membership drive gating', () => {
     expect(primaryJoinCta(true)).toEqual({ label: 'Become a member', href: '/membership/register' });
   });
 
-  it('returns the IEEEXtreme CTA when the drive is closed', () => {
-    expect(primaryJoinCta(false)).toEqual({ label: 'IEEEXtreme 20.0', href: '/ieeextreme' });
+  it('returns the account signup CTA when the drive is closed', () => {
+    expect(primaryJoinCta(false)).toEqual({ label: 'Create account', href: '/membership/register' });
   });
 
   it('defaults to the configured drive flag', () => {

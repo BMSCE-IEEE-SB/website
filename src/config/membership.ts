@@ -33,5 +33,5 @@ export interface JoinCta {
 export function primaryJoinCta(driveOpen: boolean = MEMBERSHIP_DRIVE_OPEN): JoinCta {
   return driveOpen
     ? { label: 'Become a member', href: '/membership/register' }
-    : { label: 'IEEEXtreme 20.0', href: '/ieeextreme' };
+    : { label: 'Create account', href: '/membership/register' };
 }

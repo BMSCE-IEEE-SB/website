@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ArrowUpRight, Check, Clock, Layers, LogOut, Pencil, Plus, RefreshCw, Trophy, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Clock, Layers, LogOut, Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { MEMBERSHIP_DRIVE_OPEN, MEMBERSHIP_DRIVE_YEAR } from '@/config/membership';
 import { isDemoMode, supabase } from '@/lib/supabase';
 import {
@@ -235,10 +235,7 @@ export default function AccountPage() {
               </div>
             ) : (
               <div className="mt-6 rounded-2xl bg-paper p-6">
-                <p className="text-ink-soft">The {MEMBERSHIP_DRIVE_YEAR} membership drive has ended, so new applications are closed for now. Meanwhile, squads are forming for IEEEXtreme 20.0.</p>
-                <Link href="/ieeextreme" className="btn btn-primary mt-5">
-                  Explore IEEEXtreme 20.0 <ArrowRight className="h-4 w-4" />
-                </Link>
+                <p className="text-ink-soft">The {MEMBERSHIP_DRIVE_YEAR} membership drive has ended, so new applications are closed for now.</p>
               </div>
             )}
           </div>
@@ -252,7 +249,6 @@ export default function AccountPage() {
                 { href: '/#chapters', icon: Layers, title: 'Explore chapters', text: 'See what each community is working on.' },
               ]
             : [
-                { href: '/ieeextreme', icon: Trophy, title: 'IEEEXtreme 20.0', text: 'Register your squad for the 24-hour competition.' },
                 { href: '/#chapters', icon: Layers, title: 'Explore chapters', text: 'See what each community is working on.' },
               ]
           ).map((q) => (

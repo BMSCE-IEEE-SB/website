@@ -64,12 +64,7 @@ export default function PricingBreakdown() {
               {user ? 'Continue registration' : 'Start registration'} <ArrowRight className="h-4 w-4" />
             </Link>
           ) : (
-            <>
-              <Link href="/ieeextreme/register" className="btn btn-primary btn-lg">
-                Register for IEEEXtreme 20.0 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <p className="text-sm text-muted">{MEMBERSHIP_DRIVE_YEAR} membership drive has ended.</p>
-            </>
+            <p className="text-sm text-muted">{MEMBERSHIP_DRIVE_YEAR} membership drive has ended.</p>
           )}
           <Link href="/login" className="btn btn-ghost btn-lg bg-white/60">
             Sign in to Member Portal

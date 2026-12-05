@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, ExternalLink, Trophy } from 'lucide-react';
+import { ExternalLink, Trophy } from 'lucide-react';
 import Reveal from '@/components/site/Reveal';
 import Countdown from '@/components/site/Countdown';
 import { XTREME_20_REGISTRATION_END_UTC } from '@/lib/xtreme';
@@ -53,9 +53,6 @@ export default function XtremeSpotlight() {
                 Join IEEE&apos;s flagship global programming competition. Form your squad of 1–3, get a campus proctor, and compete with thousands of teams worldwide.
               </p>
               <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-                <Link href="/ieeextreme/register" className="btn btn-lg bg-brand-orange text-white hover:-translate-y-0.5 hover:bg-[#e05a1f]">
-                  Register your squad <ArrowRight className="h-4 w-4" />
-                </Link>
                 <Link href="/ieeextreme" className="btn btn-outline-light btn-lg">
                   Explore the gateway
                 </Link>

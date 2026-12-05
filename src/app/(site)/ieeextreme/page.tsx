@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ArrowRight,
   Award,
   CalendarClock,
   CheckCircle2,
@@ -110,7 +109,7 @@ const steps = [
   {
     step: '02',
     title: 'Register on BMSCE Portal',
-    desc: 'Your team lead signs in and enters the squad details. Registration takes just a couple of minutes to complete.',
+    desc: 'Squad details are entered on the BMSCE portal. It takes just a couple of minutes.',
   },
   {
     step: '03',
@@ -158,7 +157,7 @@ const faqs = [
   },
   {
     q: 'When does registration close?',
-    a: 'Official registration ends on 25 October 2026 at 23:59:59 UTC. Register your squad on this portal early so your proctor is assigned in time for the vTools step.',
+    a: 'Registration for IEEEXtreme 20.0 closed on 25 October 2026 at 23:59:59 UTC.',
   },
   {
     q: 'Do I need prior competitive programming experience?',
@@ -170,7 +169,7 @@ const faqs = [
   },
   {
     q: 'Do we need to find our own faculty proctor?',
-    a: 'No! The BMSCE IEEE Student Branch coordinates directly with IEEE faculty members. Once you register your squad on this portal, an approved BMSCE faculty proctor will be assigned to your team automatically.',
+    a: 'No! The BMSCE IEEE Student Branch coordinates directly with IEEE faculty members. Every squad registered on this portal is assigned an approved BMSCE faculty proctor automatically.',
   },
   {
     q: 'Who can be on my team?',
@@ -254,9 +253,6 @@ export default function IEEEXtremeLandingPage() {
             {/* CTAs */}
             <Reveal delay={260}>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link href="/ieeextreme/register" className="btn btn-primary btn-lg shadow-xl">
-                  Register Your Team <ArrowRight className="h-4 w-4" />
-                </Link>
                 <Link href="/ieeextreme/team" className="btn btn-ghost btn-lg bg-white/70">
                   Team Dashboard
                 </Link>
@@ -617,15 +613,12 @@ export default function IEEEXtremeLandingPage() {
             <span className="text-xs font-medium text-white/90">Region 10 Official Edition</span>
           </div>
           <h2 className="display text-3xl sm:text-4xl md:text-5xl">
-            Ready to represent <span className="text-brand-orange">BMSCE</span> at IEEEXtreme 20.0?
+            Thanks for representing <span className="text-brand-orange">BMSCE</span> at IEEEXtreme 20.0
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm text-white/70 sm:text-base">
-            Registration closes October 25, 2026. Gather your friends, pick your team name, and lock your squad in.
+            Registration for IEEEXtreme 20.0 has closed.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link href="/ieeextreme/register" className="btn btn-primary btn-lg shadow-xl">
-              Register Your Team Now <ArrowRight className="h-4 w-4" />
-            </Link>
             <a
               href="https://xtreme.vtools.ieee.org/"
               target="_blank"

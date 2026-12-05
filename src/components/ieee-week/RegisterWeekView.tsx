@@ -562,13 +562,13 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
         }}
       >
         <DitherCanvas
-          backgroundColor={[0.10, 0.01, 0.045]}
-          waveColor={[0.078, 0.420, 0.271]}
+          backgroundColor="#3a0818"
+          waveColor="#0b5d3b"
+          palette={["#3a0818", "#4a0b21", "#731736", "#0b5d3b"]}
           waveSpeed={0.03}
           disableAnimation={false}
           enableMouseInteraction={true}
           mouseRadius={0.06}
-          colorNum={4}
           pixelSize={1}
           scale={1.5}
           dpr={1}

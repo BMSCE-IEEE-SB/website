@@ -91,7 +91,25 @@ export default function Hero() {
       <div className="container-page grid items-center gap-16 pt-10 pb-24 sm:pt-14 lg:gap-8 lg:pt-16 lg:pb-28">
         <div className="mx-auto max-w-2xl lg:text-center">
 
-          {/* Membership Status */}
+          {/* IEEE Week Status */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div
+              className="inline-flex items-center gap-2.5 rounded-full bg-white/80 py-1.5 pr-4 pl-1.5 text-sm text-ink-soft shadow-sm ring-1 ring-ink/5 backdrop-blur"
+              aria-label="IEEE WEEK 2026 is live"
+            >
+              <span className="relative flex h-6 items-center rounded-full bg-emerald-500 px-2.5 text-xs font-semibold text-white">
+                Live
+              </span>
+
+              IEEE WEEK 2026
+            </div>
+          </motion.div>
+
+          {/* Archived: Membership Status (restore after IEEE Week)
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -120,6 +138,7 @@ export default function Hero() {
               )}
             </div>
           </motion.div>
+          */}
 
           {/* Main Heading */}
           <motion.h1

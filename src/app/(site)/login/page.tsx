@@ -141,7 +141,7 @@ function LoginForm() {
             ) : (
               <>
                 New here?{' '}
-                <Link href="/ieeextreme/register" className="font-semibold text-brand-orange hover:underline">Register as Team Lead for IEEEXtreme 20.0</Link>
+                <Link href="/membership/register" className="font-semibold text-brand-orange hover:underline">Create an account</Link>
               </>
             )}
           </p>

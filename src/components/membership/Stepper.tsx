@@ -1,9 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
+import { loadDriveStatus } from '@/lib/pricing';
 
 const steps = [
   { path: '/membership/register', label: 'Account' },
@@ -15,6 +18,22 @@ const steps = [
 export default function Stepper() {
   const pathname = usePathname();
   const current = Math.max(0, steps.findIndex((s) => pathname?.startsWith(s.path)));
+  const [driveOpen, setDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+
+  useEffect(() => {
+    let alive = true;
+    loadDriveStatus()
+      .then((open) => {
+        if (alive) setDriveOpen(open);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // With the drive closed, the register page is a plain account signup, not step 1 of a membership.
+  if (!driveOpen && current === 0) return null;
 
   return (
     <nav aria-label="Registration progress" className="mx-auto w-full max-w-xl">

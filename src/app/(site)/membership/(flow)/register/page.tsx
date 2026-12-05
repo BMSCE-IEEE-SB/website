@@ -12,7 +12,7 @@ import AuthShell from '@/components/membership/AuthShell';
 import PasswordField from '@/components/membership/PasswordField';
 import DemoNotice from '@/components/membership/DemoNotice';
 import { errorMessage } from '@/lib/utils';
-import { MEMBERSHIP_DRIVE_OPEN, MEMBERSHIP_DRIVE_YEAR } from '@/config/membership';
+import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 export default function RegisterPage() {
@@ -75,6 +75,8 @@ export default function RegisterPage() {
   }, [router]);
 
   const cleanEmail = email.trim().toLowerCase();
+  // Drive open: continue into the membership flow. Drive closed: plain account, land on the portal.
+  const nextPath = isDriveOpen ? '/membership/profile' : '/account';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -87,13 +89,13 @@ export default function RegisterPage() {
     try {
       if (demo) {
         setDummySession(cleanEmail);
-        router.push(isDriveOpen ? '/membership/profile' : '/ieeextreme/register');
+        router.push(nextPath);
         return;
       }
       const { data, error: authError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        options: { emailRedirectTo: `${window.location.origin}${isDriveOpen ? '/membership/profile' : '/ieeextreme/register'}` },
+        options: { emailRedirectTo: `${window.location.origin}${nextPath}` },
       });
 
       if (authError) {
@@ -101,7 +103,7 @@ export default function RegisterPage() {
           setError(
             <span>
               An account with this email already exists.{' '}
-              <Link href={`/login?redirect=/membership/profile`} className="font-semibold underline underline-offset-2">
+              <Link href={`/login?redirect=${nextPath}`} className="font-semibold underline underline-offset-2">
                 Sign in here
               </Link>
               {' '}or reset your password.
@@ -117,7 +119,7 @@ export default function RegisterPage() {
         setError(
           <span>
             An account with this email already exists.{' '}
-            <Link href={`/login?redirect=/membership/profile`} className="font-semibold underline underline-offset-2">
+            <Link href={`/login?redirect=${nextPath}`} className="font-semibold underline underline-offset-2">
               Sign in here
             </Link>
             {' '}or reset your password.
@@ -127,7 +129,7 @@ export default function RegisterPage() {
       }
 
       if (data?.session) {
-        router.push(isDriveOpen ? '/membership/profile' : '/ieeextreme/register');
+        router.push(nextPath);
         return;
       }
 
@@ -139,7 +141,7 @@ export default function RegisterPage() {
       });
 
       if (signInData?.session) {
-        router.push(isDriveOpen ? '/membership/profile' : '/ieeextreme/register');
+        router.push(nextPath);
         return;
       }
 
@@ -151,12 +153,18 @@ export default function RegisterPage() {
     }
   }
 
-  const steps = [
-    'Create your account with your college email',
-    'Add your program (UG/PG) & academic details',
-    'Pick technical chapters & select T-shirt size',
-    'Pay securely with UPI & upload screenshot',
-  ];
+  const steps = isDriveOpen
+    ? [
+        'Create your account with your college email',
+        'Add your program (UG/PG) & academic details',
+        'Pick technical chapters & select T-shirt size',
+        'Pay securely with UPI & upload screenshot',
+      ]
+    : [
+        'Create your account with any email',
+        'Register for IEEE events and workshops',
+        'Track your registrations in one place',
+      ];
 
   const aside = (
     <ul className="space-y-3">
@@ -169,38 +177,6 @@ export default function RegisterPage() {
   );
 
   if (user === undefined || (checkingDrive && !MEMBERSHIP_DRIVE_OPEN)) return <PageLoader />;
-
-  if (!isDriveOpen) {
-    if (user) {
-      return (
-        <AuthShell title={<>Membership Closed</>} top={aside}>
-          <div className="flex h-full flex-col justify-center py-6">
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-xs font-semibold text-muted">
-              <span className="h-2 w-2 rounded-full bg-gray-400" />
-              {MEMBERSHIP_DRIVE_YEAR} Applications Closed
-            </span>
-            <h1 className="mt-4 text-3xl font-bold">Drive has ended</h1>
-            <p className="mt-2 text-sm text-ink-soft">
-              You&apos;re signed in as <strong className="text-ink">{user.email}</strong>. New membership registrations are closed for now. Meanwhile, squads are forming for IEEEXtreme 20.0!
-            </p>
-            <div className="mt-8 flex flex-col gap-3">
-              <Link href="/ieeextreme/register" className="btn btn-primary btn-lg w-full">
-                Register as Team Lead <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link href="/account" className="btn btn-ghost btn-lg w-full">
-                Go to member portal
-              </Link>
-              <button type="button" onClick={() => clearUserSession()} className="btn btn-lg w-full text-muted hover:text-ink">
-                <LogOut className="h-4 w-4" /> Sign out
-              </button>
-            </div>
-          </div>
-        </AuthShell>
-      );
-    }
-    // Drive is closed but unauthenticated — fall through to show the account
-    // creation form; handleSubmit will redirect to IEEEXtreme team lead signup.
-  }
 
   if (pendingEmail) {
     return (
@@ -227,10 +203,18 @@ export default function RegisterPage() {
           <p className="text-sm font-medium text-muted">You&apos;re signed in as</p>
           <p className="mt-1 truncate text-2xl font-bold text-ink">{user.email}</p>
           <div className="mt-8 flex flex-col gap-3">
-            <Link href="/membership/profile" className="btn btn-primary btn-lg w-full">
-              Continue registration <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link href="/account" className="btn btn-ghost btn-lg w-full">Go to member portal</Link>
+            {isDriveOpen ? (
+              <>
+                <Link href="/membership/profile" className="btn btn-primary btn-lg w-full">
+                  Continue registration <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link href="/account" className="btn btn-ghost btn-lg w-full">Go to member portal</Link>
+              </>
+            ) : (
+              <Link href="/account" className="btn btn-primary btn-lg w-full">
+                Go to my portal <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
             <button type="button" onClick={() => clearUserSession()} className="btn btn-lg w-full text-muted hover:text-ink">
               <LogOut className="h-4 w-4" /> Use a different account
             </button>
@@ -241,20 +225,11 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthShell title={isDriveOpen ? <>Start your membership</> : <>IEEEXtreme Team Lead</>} top={aside}>
-      <h1 className="text-3xl font-bold sm:text-4xl">{isDriveOpen ? 'Create your account' : 'Create account to continue'}</h1>
+    <AuthShell title={isDriveOpen ? <>Start your membership</> : <>Create an account</>} top={aside}>
+      <h1 className="text-3xl font-bold sm:text-4xl">Create your account</h1>
       <p className="mt-2 text-ink-soft">
-        {isDriveOpen ? (
-          <>
-            Already have one?{' '}
-            <Link href="/login" className="font-semibold text-brand-orange hover:underline">Sign in</Link>
-          </>
-        ) : (
-          <>
-            Sign up to register as IEEEXtreme 20.0 Team Lead.{' '}
-            <Link href="/login?redirect=%2Fieeextreme%2Fregister" className="font-semibold text-brand-orange hover:underline">Already have an account?</Link>
-          </>
-        )}
+        Already have one?{' '}
+        <Link href="/login" className="font-semibold text-brand-orange hover:underline">Sign in</Link>
       </p>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-5">
@@ -262,9 +237,9 @@ export default function RegisterPage() {
           label="Email"
           htmlFor="email"
           required
-          hint="Use your college email or one linked to your IEEE account."
+          hint={isDriveOpen ? 'Use your college email or one linked to your IEEE account.' : undefined}
         >
-          <Input id="email" icon={Mail} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="yourname.dept23@bmsce.ac.in" />
+          <Input id="email" icon={Mail} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={isDriveOpen ? 'yourname.dept23@bmsce.ac.in' : 'you@example.com'} />
         </Field>
         <Field label="Password" htmlFor="password" required>
           <PasswordField id="password" value={password} onChange={setPassword} autoComplete="new-password" showStrength />

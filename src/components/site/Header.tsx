@@ -11,7 +11,7 @@ import { clearUserSession } from '@/lib/auth';
 import { useSession } from '@/lib/useSession';
 import { cn } from '@/lib/utils';
 import { REGISTRATION_ONLY_MODE } from '@/config/temporary-launch';
-import { MEMBERSHIP_DRIVE_OPEN, primaryJoinCta } from '@/config/membership';
+import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 function initialsOf(name?: string, email?: string) {
@@ -332,8 +332,8 @@ export default function Header() {
                       Become a member <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (
-                    <Link href={primaryJoinCta(driveOpen).href} className="btn btn-primary">
-                      <Sparkles className="h-4 w-4" /> {primaryJoinCta(driveOpen).label}
+                    <Link href="/ieee-week" className="btn btn-primary">
+                      <Sparkles className="h-4 w-4" /> IEEE Week
                     </Link>
                   ))}
               </>
@@ -435,8 +435,8 @@ export default function Header() {
                         Become a member <ArrowRight className="h-4 w-4" />
                       </Link>
                     ) : (
-                      <Link href={primaryJoinCta(driveOpen).href} onClick={close} className="btn btn-primary btn-lg w-full">
-                        <Sparkles className="h-4 w-4" /> {primaryJoinCta(driveOpen).label}
+                      <Link href="/ieee-week" onClick={close} className="btn btn-primary btn-lg w-full">
+                        <Sparkles className="h-4 w-4" /> IEEE Week
                       </Link>
                     )}
                     <Link href="/login" onClick={close} className="btn btn-ghost btn-lg w-full">

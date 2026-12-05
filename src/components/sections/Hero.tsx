@@ -101,7 +101,7 @@ export default function Hero() {
               className="inline-flex items-center gap-2.5 rounded-full bg-white/80 py-1.5 pr-4 pl-1.5 text-sm text-ink-soft shadow-sm ring-1 ring-ink/5 backdrop-blur"
               aria-label="IEEE WEEK 2026 is live"
             >
-              <span className="relative flex h-6 items-center rounded-full bg-emerald-500 px-2.5 text-xs font-semibold text-white">
+              <span className="relative flex h-6 items-center rounded-full bg-brand-orange px-2.5 text-xs font-semibold text-white">
                 Live
               </span>
 

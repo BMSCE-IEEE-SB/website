@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import NetworkCanvas from '@/components/site/NetworkCanvas';
-import { MEMBERSHIP_DRIVE_OPEN, primaryJoinCta } from '@/config/membership';
+import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 const WORDS = ['build', 'lead', 'compete', 'publish', 'mentor', 'belong'];
@@ -201,8 +201,8 @@ export default function Hero() {
                 Become a member <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
-              <Link href={primaryJoinCta(driveOpen).href} className="btn btn-primary btn-lg">
-                {primaryJoinCta(driveOpen).label} <ArrowRight className="h-4 w-4" />
+              <Link href="/ieee-week" className="btn btn-primary btn-lg">
+                <Sparkles className="h-4 w-4" /> IEEE Week
               </Link>
             )}
 

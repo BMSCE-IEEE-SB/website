@@ -11,7 +11,7 @@ import { clearUserSession } from '@/lib/auth';
 import { useSession } from '@/lib/useSession';
 import { cn } from '@/lib/utils';
 import { REGISTRATION_ONLY_MODE } from '@/config/temporary-launch';
-import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
+import { MEMBERSHIP_DRIVE_OPEN, primaryJoinCta } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 function initialsOf(name?: string, email?: string) {
@@ -326,16 +326,11 @@ export default function Header() {
                 ) : (
                   <Link href="/login" className="btn text-ink-soft hover:text-ink">Member portal</Link>
                 )}
-                {!signedIn &&
-                  (driveOpen ? (
-                    <Link href="/membership/register" className="btn btn-primary">
-                      Become a member <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  ) : (
-                    <Link href="/ieee-week" className="btn btn-primary">
-                      <Sparkles className="h-4 w-4" /> IEEE Week
-                    </Link>
-                  ))}
+                {!signedIn && (
+                  <Link href={primaryJoinCta(driveOpen).href} className="btn btn-primary">
+                    {primaryJoinCta(driveOpen).label} <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
               </>
             )}
           </div>
@@ -430,15 +425,9 @@ export default function Header() {
                   </>
                 ) : (
                   <>
-                    {driveOpen ? (
-                      <Link href="/membership/register" onClick={close} className="btn btn-primary btn-lg w-full">
-                        Become a member <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    ) : (
-                      <Link href="/ieee-week" onClick={close} className="btn btn-primary btn-lg w-full">
-                        <Sparkles className="h-4 w-4" /> IEEE Week
-                      </Link>
-                    )}
+                    <Link href={primaryJoinCta(driveOpen).href} onClick={close} className="btn btn-primary btn-lg w-full">
+                      {primaryJoinCta(driveOpen).label} <ArrowRight className="h-4 w-4" />
+                    </Link>
                     <Link href="/login" onClick={close} className="btn btn-ghost btn-lg w-full">
                       Member portal sign in
                     </Link>

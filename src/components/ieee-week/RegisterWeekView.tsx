@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Sparkles } from "lucide-react";
 import MagicBento, { type MagicBentoItem } from "@/components/reactbits/MagicBento";
 import Dither from "@/components/Dither";
@@ -37,6 +36,23 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     image: raw.image ? String(raw.image) : raw.poster_url ? String(raw.poster_url) : undefined,
     posterSrc: raw.posterSrc ? String(raw.posterSrc) : undefined,
     tagline: raw.tagline ? String(raw.tagline) : raw.description ? String(raw.description) : undefined,
+    time: raw.time ? String(raw.time) : undefined,
+    category: raw.category ? String(raw.category) : undefined,
+    description: raw.description ? String(raw.description) : undefined,
+    registration_deadline: raw.registration_deadline ? String(raw.registration_deadline) : undefined,
+    capacity: typeof raw.capacity === "number" ? raw.capacity : undefined,
+    seats_left: typeof raw.seats_left === "number" ? raw.seats_left : undefined,
+    registration_status:
+      raw.registration_status === "closed" || raw.registration_status === "full"
+        ? raw.registration_status
+        : undefined,
+    eligibility: raw.eligibility ? String(raw.eligibility) : undefined,
+    prerequisites: raw.prerequisites ? String(raw.prerequisites) : undefined,
+    rules: raw.rules ? String(raw.rules) : undefined,
+    coordinators: Array.isArray(raw.coordinators) ? (raw.coordinators as string[]) : undefined,
+    poc_contacts: Array.isArray(raw.poc_contacts)
+      ? (raw.poc_contacts as NonNullable<RegisterableEvent["poc_contacts"]>)
+      : undefined,
     registration_cost: parseRegistrationCost(raw.registration_cost),
     ieee_registration_cost: parseRegistrationCost(
       raw.ieee_registration_cost ?? raw.registration_cost
@@ -56,7 +72,6 @@ function orderWithHackerTownFirst(list: RegisterableEvent[]): RegisterableEvent[
 }
 
 export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProps) {
-  const router = useRouter();
   const [events, setEvents] = useState<RegisterableEvent[]>(() =>
     initialEvents && initialEvents.length > 0 ? orderWithHackerTownFirst(initialEvents) : []
   );
@@ -729,7 +744,8 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               if (!target) return;
               const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
               if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
-              router.push(`/register-week/${encodeURIComponent(target.id)}`);
+              setSelectedEvent(target);
+              setDrawerOpen(true);
             }}
             style={
               {

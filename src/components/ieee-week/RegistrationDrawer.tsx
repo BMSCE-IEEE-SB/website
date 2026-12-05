@@ -10,6 +10,7 @@ import TearTicketRaw from "./TearTicket";
 import type { TearTicketProps } from "@/components/reactbits/TearTicket";
 import { PaperPlane } from "./PaperPlane";
 import TicketConfirmation from "./TicketConfirmation";
+import EventInfoSection from "./EventInfoSection";
 import { DUR, haptic, prefersReducedMotion } from "./motion";
 import "./motion.css";
 import {
@@ -41,6 +42,17 @@ export interface RegisterableEvent {
   team_size_max?: number;
   tagline?: string;
   subtitle?: string;
+  category?: string;
+  description?: string;
+  coordinators?: string[];
+  registration_deadline?: string | null;
+  capacity?: number | null;
+  seats_left?: number | null;
+  registration_status?: "open" | "closed" | "full";
+  eligibility?: string;
+  prerequisites?: string;
+  rules?: string;
+  poc_contacts?: Array<{ name: string; phone?: string; role?: string }>;
   event?: {
     id: string;
     title: string;
@@ -389,6 +401,23 @@ export default function RegistrationDrawer({
     teamMembers,
   ]);
 
+  // Browser/phone Back closes the drawer (instead of leaving the page). Keeps Next's own history
+  // state on the pushed entry so the router still recognises it.
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    window.history.pushState({ ...(window.history.state ?? {}), iwDrawer: true }, "");
+    const onPop = () => {
+      window.removeEventListener("popstate", onPop);
+      requestClose();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      // Closed by the X / backdrop / Esc: drop the entry we added. Skipped if Back already did, or we navigated away.
+      if (window.history.state?.iwDrawer) window.history.back();
+    };
+  }, [isDrawerOpen, requestClose]);
+
   // ESC closes; focus moves into the drawer on open.
   useEffect(() => {
     if (!isDrawerOpen) return;
@@ -454,8 +483,13 @@ export default function RegistrationDrawer({
 
   const extraCount = Math.max(0, Number(teamSize) - 1);
   const emailInvalid = email.trim().length > 0 && !EMAIL_RE.test(email.trim());
+  const activeRaw = (events ?? []).find((e) => String((e as RegisterableEvent).id) === activeEvent?.id) as
+    | RegisterableEvent
+    | undefined;
+  const registrationOpen = !activeRaw?.registration_status || activeRaw.registration_status === "open";
   const isStep1Valid =
     Boolean(activeEvent) &&
+    registrationOpen &&
     fullName.trim().length > 1 &&
     EMAIL_RE.test(email.trim()) &&
     usn.trim().length >= 3 &&
@@ -846,6 +880,14 @@ export default function RegistrationDrawer({
                       onError={() => setPosterBad(activeEvent.image)}
                     />
                   </div>
+                )}
+
+                {activeEvent && (
+                  <EventInfoSection
+                    key={activeEvent.id}
+                    event={activeEvent}
+                    raw={activeRaw}
+                  />
                 )}
 
                 {restored && (
@@ -1417,6 +1459,7 @@ export default function RegistrationDrawer({
                           onChange={handleFileChange}
                         />
                         {paymentPreview ? (
+                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={paymentPreview}
                             alt="Payment proof"
@@ -1863,7 +1906,11 @@ export default function RegistrationDrawer({
                   color: "rgba(247, 240, 220, 0.55)",
                 }}
               >
-                Fill in Name, Email, USN &amp; Phone, then slide to continue
+                {registrationOpen
+                  ? "Fill in Name, Email, USN & Phone, then slide to continue"
+                  : activeRaw?.registration_status === "full"
+                    ? "This event is fully booked"
+                    : "Registration for this event is closed"}
               </p>
             )}
             <SlideCommit

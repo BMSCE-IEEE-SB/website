@@ -102,6 +102,25 @@ export async function POST(request: Request) {
     return jsonError('Selected event was not found.', 404);
   }
 
+  // Deadline / capacity (columns may not exist until 20261206000000_event_details_fields.sql is run).
+  const { data: limits } = await client
+    .from('events')
+    .select('registration_deadline, capacity')
+    .eq('id', event.id)
+    .maybeSingle();
+  if (limits?.registration_deadline && Date.parse(limits.registration_deadline) < Date.now()) {
+    return jsonError('Registration for this event is closed.', 403);
+  }
+  if (typeof limits?.capacity === 'number' && limits.capacity > 0) {
+    const { count } = await client
+      .from('event_registrations')
+      .select('id', { count: 'exact', head: true })
+      .eq('event_id', event.id);
+    if ((count ?? 0) >= limits.capacity) {
+      return jsonError('This event is fully booked.', 409);
+    }
+  }
+
   const minTeamSize = typeof event.team_size_min === 'number' && event.team_size_min >= 1 ? event.team_size_min : 1;
   const maxTeamSize =
     typeof event.team_size_max === 'number' && event.team_size_max >= minTeamSize ? event.team_size_max : 4;

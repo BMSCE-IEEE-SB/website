@@ -275,7 +275,7 @@ export default function CheckoutPage() {
         <Alert tone="error" className="mt-6">
           {loadError}
           {loadError.toLowerCase().includes('closed') ? (
-            <Link href="/ieeextreme" className="ml-2 font-semibold underline">Explore IEEEXtreme 20.0</Link>
+            <Link href="/ieee-week" className="ml-2 font-semibold underline">Explore IEEE Week</Link>
           ) : (
             <Link href="/membership/chapters" className="ml-2 underline">Return to chapter selection</Link>
           )}

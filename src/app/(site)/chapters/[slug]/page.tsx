@@ -66,8 +66,8 @@ export default async function ChapterPage({ params }: { params: Promise<{ slug: 
                 Join {c.code} with your membership <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
-              <Link href="/ieeextreme" className="btn btn-lg bg-white text-ink hover:-translate-y-0.5">
-                Compete with {c.code} at IEEEXtreme 20.0 <ArrowRight className="h-4 w-4" />
+              <Link href="/ieee-week" className="btn btn-lg bg-white text-ink hover:-translate-y-0.5">
+                Explore IEEE Week <ArrowRight className="h-4 w-4" />
               </Link>
             )}
             {c.website && (

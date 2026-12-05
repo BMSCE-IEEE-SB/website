@@ -75,8 +75,8 @@ export default function MembershipPage() {
                   See pricing & register <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : (
-                <Link href="/ieeextreme" className="btn btn-primary btn-lg">
-                  IEEEXtreme 20.0 is live <ArrowRight className="h-4 w-4" />
+                <Link href="/ieee-week" className="btn btn-primary btn-lg">
+                  Explore IEEE Week <ArrowRight className="h-4 w-4" />
                 </Link>
               )}
               <Link href="/login" className="btn btn-ghost btn-lg bg-white/60">

@@ -32,7 +32,8 @@ export function canModifyMembership(admin: AdminIdentity | null): boolean {
   return isPrivilegedAdmin(admin);
 }
 
-export async function requireAdmin(request: Request): Promise<AdminIdentity | null> {
+/** Event coordinators are rejected unless the route opts in (only the Events routes do). */
+export async function requireAdmin(request: Request, opts: { allowCoordinator?: boolean } = {}): Promise<AdminIdentity | null> {
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || !isSupabaseConfigured() || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
 
@@ -61,6 +62,7 @@ export async function requireAdmin(request: Request): Promise<AdminIdentity | nu
       if (wl?.role) role = wl.role;
     }
 
+    if ((role ?? '').toLowerCase() === 'event-coordinator' && !opts.allowCoordinator) return null;
     return { id: data.user.id, email: data.user.email, role: role || 'admin' };
   } catch {
     return null;

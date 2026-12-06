@@ -17,6 +17,8 @@ import {
   Sparkles,
   Trash2,
   Users,
+  Upload,
+  X,
   ZoomIn,
 } from 'lucide-react';
 import { useAdmin } from '@/components/admin/AdminContext';
@@ -45,6 +47,13 @@ interface AdminEvent {
   team_size_min?: number;
   team_size_max?: number;
   is_ieee_week?: boolean;
+  poc_contacts?: PocContact[];
+}
+
+interface PocContact {
+  name: string;
+  phone: string;
+  role: string;
 }
 
 interface TeamMemberEntry {
@@ -93,6 +102,7 @@ interface EventFormState {
   team_size_min: string;
   team_size_max: string;
   coordinatorsText: string;
+  poc_contacts: PocContact[];
 }
 
 const CATEGORIES: { value: EventCategory; label: string }[] = [
@@ -124,6 +134,7 @@ function emptyForm(coordinatorEmail?: string): EventFormState {
     team_size_min: '1',
     team_size_max: '4',
     coordinatorsText: coordinatorEmail ? coordinatorEmail.toLowerCase() : '',
+    poc_contacts: [],
   };
 }
 
@@ -148,6 +159,7 @@ function formFromEvent(ev: AdminEvent): EventFormState {
     team_size_min: String(ev.team_size_min ?? 1),
     team_size_max: String(ev.team_size_max ?? 4),
     coordinatorsText: (ev.coordinators ?? []).join(', '),
+    poc_contacts: (ev.poc_contacts ?? []).map((p) => ({ name: p.name ?? '', phone: p.phone ?? '', role: p.role ?? '' })),
   };
 }
 
@@ -188,6 +200,7 @@ export default function AdminEventsPage() {
   const [editing, setEditing] = useState<EventFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [posterUploading, setPosterUploading] = useState(false);
 
   // Registrations Modal
   const [regEvent, setRegEvent] = useState<AdminEvent | null>(null);
@@ -274,6 +287,7 @@ export default function AdminEventsPage() {
         team_size_min: Number(editing.team_size_min || 1),
         team_size_max: Number(editing.team_size_max || 4),
         coordinators,
+        poc_contacts: editing.poc_contacts.filter((p) => p.name.trim()),
       };
 
       const res = await adminFetch('/api/admin/events', {
@@ -291,6 +305,25 @@ export default function AdminEventsPage() {
       toast('error', errorMessage(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handlePosterFile(file: File | undefined) {
+    if (!file || !editing) return;
+    setPosterUploading(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('eventId', editing.id);
+      const res = await adminFetch('/api/admin/events/poster', { method: 'POST', body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not upload poster.');
+      setEditing((cur) => (cur ? { ...cur, image: data.url } : cur));
+      toast('success', 'Poster uploaded. Save changes to publish it.');
+    } catch (err) {
+      toast('error', errorMessage(err));
+    } finally {
+      setPosterUploading(false);
     }
   }
 
@@ -400,15 +433,15 @@ export default function AdminEventsPage() {
           <h1 className="display text-4xl text-ink sm:text-5xl">Events & IEEE Week</h1>
           <p className="mt-2 text-sm text-muted">
             {isCoordinator
-              ? 'Manage your assigned events and view student registrations.'
+              ? 'Edit your events and view student registrations.'
               : 'Create events, assign event coordinators, and view registrations.'}
           </p>
         </div>
 
-        {!isSac && (
+        {!isSac && !isCoordinator && (
           <button
             type="button"
-            onClick={() => setEditing(emptyForm(isCoordinator ? admin.email : undefined))}
+            onClick={() => setEditing(emptyForm())}
             className="btn btn-dark shrink-0"
           >
             <Plus className="h-4 w-4" />
@@ -473,7 +506,7 @@ export default function AdminEventsPage() {
           <p className="mt-3 text-base font-semibold text-ink">No events found</p>
           <p className="mt-1 text-sm text-muted">
             {isCoordinator
-              ? 'No events are currently assigned to your email. Create a new event or ask an administrator to assign one.'
+              ? 'No events are currently assigned to your email. Ask an administrator to assign one.'
               : 'Try adjusting your search or create a new event.'}
           </p>
         </div>
@@ -585,6 +618,7 @@ export default function AdminEventsPage() {
                         <Edit2 className="h-4 w-4" />
                         Edit
                       </button>
+                      {!isCoordinator && (
                       <button
                         type="button"
                         disabled={deletingId === ev.id}
@@ -594,6 +628,7 @@ export default function AdminEventsPage() {
                       >
                         {deletingId === ev.id ? <Spinner className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
                       </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -691,14 +726,39 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
-              <Field label="Poster Image URL" htmlFor="ev-image" required className="sm:col-span-2">
-                <Input
-                  id="ev-image"
-                  required
-                  value={editing.image}
-                  onChange={(e) => setEditing({ ...editing, image: e.target.value })}
-                  placeholder="/images/events/poster.jpg or https://..."
-                />
+              <Field label="Poster" htmlFor="ev-image" required className="sm:col-span-2">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  {editing.image && (
+                    <img src={editing.image} alt="Poster preview" className="h-28 w-20 shrink-0 rounded-xl border border-line bg-paper object-cover" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Input
+                      id="ev-image"
+                      required
+                      value={editing.image}
+                      onChange={(e) => setEditing({ ...editing, image: e.target.value })}
+                      placeholder="/images/events/poster.jpg or https://..."
+                    />
+                    {editing.isNew ? (
+                      <p className="text-xs text-muted">Save the event first, then edit it to upload a poster image.</p>
+                    ) : (
+                      <label className="btn inline-flex cursor-pointer border border-line bg-white text-ink hover:bg-paper">
+                        {posterUploading ? <Spinner /> : <Upload className="h-4 w-4" />}
+                        {posterUploading ? 'Uploading...' : 'Upload poster (PNG, JPG, WebP, up to 5 MB)'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          disabled={posterUploading}
+                          onChange={(e) => {
+                            void handlePosterFile(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
               </Field>
 
               <Field label="Non-IEEE Fee (₹)" htmlFor="ev-cost" required>
@@ -758,6 +818,7 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
+              {!isCoordinator && (
               <Field label="External Registration URL" htmlFor="ev-reg-url" optional className="sm:col-span-2">
                 <Input
                   id="ev-reg-url"
@@ -766,6 +827,7 @@ export default function AdminEventsPage() {
                   placeholder="https://..."
                 />
               </Field>
+              )}
 
               <Field label="Description" htmlFor="ev-desc" required className="sm:col-span-2">
                 <textarea
@@ -779,10 +841,51 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-ink">Contact people <span className="text-xs font-normal text-muted">(shown on the event page)</span></p>
+                  <button
+                    type="button"
+                    disabled={editing.poc_contacts.length >= 8}
+                    onClick={() => setEditing({ ...editing, poc_contacts: [...editing.poc_contacts, { name: '', phone: '', role: 'Event coordinator' }] })}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-paper disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {editing.poc_contacts.map((p, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_9rem_9rem_auto] items-center gap-2">
+                      {(['name', 'phone', 'role'] as const).map((k) => (
+                        <Input
+                          key={k}
+                          aria-label={`Contact ${k}`}
+                          value={p[k]}
+                          placeholder={k === 'name' ? 'Name' : k === 'phone' ? 'Phone' : 'Role'}
+                          onChange={(e) =>
+                            setEditing({ ...editing, poc_contacts: editing.poc_contacts.map((c, j) => (j === i ? { ...c, [k]: e.target.value } : c)) })
+                          }
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        aria-label="Remove contact"
+                        onClick={() => setEditing({ ...editing, poc_contacts: editing.poc_contacts.filter((_, j) => j !== i) })}
+                        className="rounded-full p-2 text-muted hover:bg-red-50 hover:text-red-600"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  {editing.poc_contacts.length === 0 && <p className="text-xs text-muted">No contacts added.</p>}
+                </div>
+              </div>
+
+              {!isCoordinator && (
               <Field
                 label="Assigned Coordinators"
                 htmlFor="ev-coordinators"
-                optional={!isCoordinator}
+                optional
                 hint={
                   isCoordinator
                     ? 'Locked to your coordinator account. Privileged admins can assign additional coordinators.'
@@ -798,8 +901,10 @@ export default function AdminEventsPage() {
                   placeholder="coord1@bmsce.ac.in, coord2@bmsce.ac.in"
                 />
               </Field>
+              )}
             </div>
 
+            {!isCoordinator && (
             <div className="flex flex-wrap gap-6 pt-2">
               <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
                 <input
@@ -821,6 +926,7 @@ export default function AdminEventsPage() {
                 Featured Event
               </label>
             </div>
+            )}
 
             <div className="flex justify-end gap-3 border-t border-line pt-4">
               <button

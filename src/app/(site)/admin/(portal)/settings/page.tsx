@@ -7,6 +7,7 @@ import { useAdmin } from '@/components/admin/AdminContext';
 import { loadSettings, saveSettings, type Settings } from '@/lib/admin';
 import { chapters as chapterInfo } from '@/data/site';
 import { PROGRAM_LABELS, type Program } from '@/lib/pricing';
+import { isDemoMode } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import FeeSlip from '@/components/membership/FeeSlip';
 import { Alert, Modal, PageLoader, Spinner } from '@/components/ui/form';
@@ -54,6 +55,12 @@ export default function SettingsPage() {
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!draft || !saved) return <PageLoader />;
 
+  // Only the Treasurer or Branch Chair may OPEN the drive (the API enforces
+  // the same rule server-side). Demo mode has no real roles, so it is allowed.
+  const adminRole = (admin.role ?? 'admin').toLowerCase();
+  const canOpenDrive = isDemoMode() || adminRole === 'treasurer' || adminRole === 'chair';
+  const attemptingToOpen = !saved.isDriveOpen && draft.isDriveOpen;
+
   const problems = [
     !(draft.baseFee > 0) && 'The UG base fee must be more than ₹0.',
     !(draft.pgBaseFee > 0) && 'The PG base fee must be more than ₹0.',
@@ -62,6 +69,7 @@ export default function SettingsPage() {
     draft.chapters.some((c) => !(c.price >= 0) || !(c.pgPrice >= 0)) && 'Chapter prices cannot be negative.',
     !draft.treasurerName?.trim() && 'Add the branch treasurer name for official receipts.',
     !draft.treasurerRole?.trim() && 'Add the treasurer designation / role.',
+    attemptingToOpen && !canOpenDrive && 'Only the Treasurer or Branch Chair can open the membership drive.',
   ].filter(Boolean) as string[];
 
   const setChapterPrice = (id: string, price: number) =>
@@ -104,7 +112,7 @@ export default function SettingsPage() {
       )}
 
       <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_440px] [&>*]:min-w-0">
-        <div className="space-y-6">
+        <fieldset disabled={isSac} className="space-y-6 disabled:opacity-60">
           <section className="panel p-6">
             <h2 className="font-bold text-ink">Drive status & academic year</h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-2 [&>*]:min-w-0">
@@ -125,7 +133,17 @@ export default function SettingsPage() {
                   </p>
                 ) : (
                   <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-                    Drive is <strong>Closed</strong>. Front-end CTAs point to IEEEXtreme and new applications are blocked.
+                    Drive is <strong>Closed</strong>. Public CTAs switch to “Create account” / IEEE Week; new applications are blocked, but the member portal, resubmission and corrections stay open.
+                  </p>
+                )}
+                {!canOpenDrive && (
+                  <p className="mt-2 text-xs text-muted">
+                    You can close the drive; only the Treasurer or Branch Chair can reopen it.
+                  </p>
+                )}
+                {attemptingToOpen && !canOpenDrive && (
+                  <p className="mt-2 rounded-xl border border-red-200 bg-red-50 p-2 text-xs text-red-800">
+                    Only the Treasurer or Branch Chair can open the membership drive — Save is disabled until this is resolved.
                   </p>
                 )}
               </div>
@@ -259,7 +277,7 @@ export default function SettingsPage() {
               <RotateCcw className="h-4 w-4" /> Discard
             </button>
           </div>
-        </div>
+        </fieldset>
 
         <div className="xl:sticky xl:top-24">
           <p className="mb-4 text-xs font-semibold tracking-wide text-muted uppercase">Preview on the membership page ({PROGRAM_LABELS[feeProgram]})</p>

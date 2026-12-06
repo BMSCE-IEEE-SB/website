@@ -223,6 +223,82 @@ describe('SAC Role & Membership Permissions', () => {
     });
   });
 
+  describe('Drive opening restricted to Treasurer/Chair (/api/admin/settings PUT)', () => {
+    const validSettings = (is_drive_open: boolean) => ({
+      base_fee: 1850,
+      pg_base_fee: 1850,
+      payee_vpa: 'bmsce@upi',
+      payee_name: 'BMSCE',
+      drive_year: 2026,
+      is_drive_open,
+      treasurer_name: 'Treasurer',
+      treasurer_role: 'Treasurer',
+      treasurer_phone: '+919999999999',
+    });
+
+    // Mock client serving both membership_config calls in PUT: the current-row
+    // read (select → eq → maybeSingle) and the update (update → eq, awaitable).
+    const mockSettingsClient = (currentOpen: boolean) => ({
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: { is_drive_open: currentOpen }, error: null }),
+          }),
+        }),
+        update: () => ({
+          eq: async () => ({ error: null }),
+        }),
+      })),
+    });
+
+    const putRequest = (is_drive_open: boolean) =>
+      new Request('http://localhost/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: validSettings(is_drive_open) }),
+      });
+
+    it('allows the Treasurer to open a closed drive', async () => {
+      vi.mocked(requireAdmin).mockResolvedValue({ id: 'treasurer-1', email: 'treasurer@bmsce.ac.in', role: 'treasurer' });
+      vi.mocked(getAdminServiceClient).mockReturnValue(mockSettingsClient(false) as any);
+      const res = await settingsRoute.PUT(putRequest(true));
+      expect(res.status).toBe(200);
+    });
+
+    it('allows the Chair to open a closed drive', async () => {
+      vi.mocked(requireAdmin).mockResolvedValue({ id: 'chair-1', email: 'chair@bmsce.ac.in', role: 'chair' });
+      vi.mocked(getAdminServiceClient).mockReturnValue(mockSettingsClient(false) as any);
+      const res = await settingsRoute.PUT(putRequest(true));
+      expect(res.status).toBe(200);
+    });
+
+    it('forbids other privileged roles (secretary/admin) from opening a closed drive', async () => {
+      for (const role of ['secretary', 'admin', 'vice-chair']) {
+        vi.mocked(requireAdmin).mockResolvedValue({ id: `${role}-1`, email: `${role}@bmsce.ac.in`, role });
+        vi.mocked(getAdminServiceClient).mockReturnValue(mockSettingsClient(false) as any);
+        const res = await settingsRoute.PUT(putRequest(true));
+        expect(res.status).toBe(403);
+        const data = await res.json();
+        expect(data.error).toContain('Only the Treasurer or Branch Chair can open');
+      }
+    });
+
+    it('still allows any privileged admin to CLOSE an open drive and to save while open', async () => {
+      vi.mocked(requireAdmin).mockResolvedValue({ id: 'secretary-1', email: 'secretary@bmsce.ac.in', role: 'secretary' });
+      vi.mocked(getAdminServiceClient).mockReturnValue(mockSettingsClient(true) as any);
+      const closeRes = await settingsRoute.PUT(putRequest(false));
+      expect(closeRes.status).toBe(200);
+      const stayOpenRes = await settingsRoute.PUT(putRequest(true));
+      expect(stayOpenRes.status).toBe(200);
+    });
+
+    it('rejects unauthenticated settings changes', async () => {
+      vi.mocked(requireAdmin).mockResolvedValue(null);
+      const res = await settingsRoute.PUT(putRequest(true));
+      expect(res.status).toBe(401);
+    });
+  });
+
   describe('Full Admin Privileges for SAC on IEEEXtreme', () => {
     it('allows SAC admin full access to proctors list and creation', async () => {
       vi.mocked(requireAdmin).mockResolvedValue({ id: 'sac-1', email: 'sac@bmsce.ac.in', role: 'sac' });

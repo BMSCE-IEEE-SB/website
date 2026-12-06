@@ -32,6 +32,13 @@ export function canModifyMembership(admin: AdminIdentity | null): boolean {
   return isPrivilegedAdmin(admin);
 }
 
+/** Only the Branch Treasurer or Chair may OPEN the membership drive.
+ *  Closing it (and every other settings change) stays with any privileged admin. */
+export function isTreasurerOrChair(admin: AdminIdentity | null): boolean {
+  const role = (admin?.role ?? '').toLowerCase();
+  return role === 'treasurer' || role === 'chair';
+}
+
 /** Event coordinators are rejected unless the route opts in (only the Events routes do). */
 export async function requireAdmin(request: Request, opts: { allowCoordinator?: boolean } = {}): Promise<AdminIdentity | null> {
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];

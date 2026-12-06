@@ -1,4 +1,4 @@
-import { canModifyMembership, getAdminServiceClient, jsonError, recordAdminAudit, requireAdmin } from '@/lib/server/supabase-admin';
+import { canModifyMembership, getAdminServiceClient, isTreasurerOrChair, jsonError, recordAdminAudit, requireAdmin } from '@/lib/server/supabase-admin';
 
 export const runtime = 'nodejs';
 
@@ -29,12 +29,19 @@ export async function PUT(request: Request) {
       typeof s.treasurer_role !== 'string' || !s.treasurer_role.trim() || s.treasurer_role.length > 120 ||
       typeof s.treasurer_phone !== 'string' || s.treasurer_phone.length > 40) return jsonError('Invalid membership settings.');
   const client = getAdminServiceClient();
+  // Opening the drive (closed → open) requires the Treasurer or Chair role.
+  // Closing it, and all other settings edits, stay with any privileged admin.
+  const { data: current } = await client.from('membership_config').select('is_drive_open').eq('id', 1).maybeSingle();
+  const wasDriveOpen = Boolean(current?.is_drive_open);
+  if (!wasDriveOpen && s.is_drive_open && !isTreasurerOrChair(admin)) {
+    return jsonError('Only the Treasurer or Branch Chair can open the membership drive.', 403);
+  }
   const { error } = await client.from('membership_config').update({
     base_fee: Number(s.base_fee), pg_base_fee: Number(s.pg_base_fee), payee_vpa: s.payee_vpa.trim(), payee_name: s.payee_name.trim(), drive_year: Number(s.drive_year),
     is_drive_open: s.is_drive_open, treasurer_name: s.treasurer_name.trim(), treasurer_role: s.treasurer_role.trim(), treasurer_phone: s.treasurer_phone.trim(),
   }).eq('id', 1);
   if (error) return jsonError('Membership settings could not be saved.', 409);
-  await recordAdminAudit(admin, 'settings.updated', 'membership_config', '1', { drive_year: Number(s.drive_year), is_drive_open: s.is_drive_open });
+  await recordAdminAudit(admin, 'settings.updated', 'membership_config', '1', { drive_year: Number(s.drive_year), is_drive_open: s.is_drive_open, was_drive_open: wasDriveOpen });
   return Response.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
 }
 

@@ -321,6 +321,8 @@ export async function saveSettings(next: Settings, admin: AdminIdentity) {
       pgBaseFee: next.pgBaseFee,
       vpa: next.vpa,
       payeeName: next.payeeName,
+      treasurerPhone: next.treasurerPhone,
+      driveYear: next.driveYear,
       isDriveOpen: next.isDriveOpen ?? false,
       prices: Object.fromEntries(next.chapters.map((c) => [c.id, c.price])),
       pgPrices: Object.fromEntries(next.chapters.map((c) => [c.id, c.pgPrice])),

@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_REGISTRATION_EVENTS } from "./noRegistration";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Calendar, MapPin, Sparkles } from "lucide-react";
@@ -133,6 +134,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
       const posterUrl = rawPoster.startsWith("/posters/ieee-week/")
         ? rawPoster.replace("/posters/ieee-week/", "/posters/ieee-week/cropped/")
         : rawPoster;
+      const isUploadedPoster = Boolean(rawPoster) && !rawPoster.startsWith("/posters/ieee-week/");
       const isFeaturedHackerTown = IS_HACKER_TOWN(ev.title);
       const isMysteryTeaser = isFeaturedHackerTown && !posterUrl;
 
@@ -419,6 +421,35 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   overflow: "hidden",
                 }}
               >
+                {isUploadedPoster ? (
+                  /* Admin-uploaded posters have no hand-cut title strip: show the band where titles sit (22%-56% down). */
+                  <div
+                    style={{
+                      width: "100%",
+                      height: columns === 1 ? "95px" : "76px",
+                      overflow: "hidden",
+                      display: "flex",
+                      alignItems: "flex-start",
+                      justifyContent: "center",
+                      borderRadius: "8px",
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={posterUrl}
+                      alt={ev.title}
+                      style={{
+                        height: columns === 1 ? "279px" : "223px",
+                        width: "auto",
+                        maxWidth: "none",
+                        flexShrink: 0,
+                        marginTop: columns === 1 ? "-61px" : "-49px",
+                        display: "block",
+                      }}
+                    />
+                  </div>
+                ) : (
+                <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={posterUrl}
@@ -438,6 +469,8 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                     display: "block",
                   }}
                 />
+                </>
+                )}
               </div>
             ) : (
               <div
@@ -533,6 +566,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   flexWrap: "wrap",
                 }}
               >
+                {!NO_REGISTRATION_EVENTS.has(ev.id) && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -559,6 +593,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   <span>Register</span>
                   <span aria-hidden="true">&rarr;</span>
                 </button>
+                )}
 
                 <Link
                   href={`/register-week/${encodeURIComponent(ev.id)}`}
@@ -770,6 +805,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               if (!target) return;
               const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
               if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
+              if (NO_REGISTRATION_EVENTS.has(target.id)) return;
               setSelectedEvent(target);
               setDrawerOpen(true);
             }}

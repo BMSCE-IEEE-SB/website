@@ -89,7 +89,7 @@ export default function Hero() {
       />
 
       <div className="container-page grid items-center gap-16 pt-10 pb-24 sm:pt-14 lg:gap-8 lg:pt-16 lg:pb-28">
-        <div className="mx-auto max-w-2xl lg:text-center">
+        <div className="mx-auto w-full max-w-2xl text-center">
 
           {/* IEEE Week Status */}
           <motion.div
@@ -194,7 +194,7 @@ export default function Hero() {
               duration: 0.7,
               delay: 0.35,
             }}
-            className="mt-9 flex flex-col justify-center gap-3 sm:flex-row"
+            className="mx-auto mt-9 flex max-w-sm flex-col justify-center gap-3 sm:max-w-none sm:flex-row"
           >
             {driveOpen ? (
               <Link href="/membership/register" className="btn btn-primary btn-lg">

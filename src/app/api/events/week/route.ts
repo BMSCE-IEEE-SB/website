@@ -10,7 +10,7 @@ const EVENT_COLUMNS =
 // if the site ships before that SQL has been run.
 const POC_COLUMN = 'poc_contacts';
 
-// Added by 20261206000000_event_details_fields.sql. Same fallback rule as POC_COLUMN.
+// Added by 20261206020000_event_details_fields.sql. Same fallback rule as POC_COLUMN.
 const DETAIL_COLUMNS = 'registration_deadline, capacity, eligibility, prerequisites, rules';
 
 type RegistrationStatus = 'open' | 'closed' | 'full';

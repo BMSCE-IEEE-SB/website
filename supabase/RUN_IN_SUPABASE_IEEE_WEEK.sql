@@ -493,7 +493,7 @@ update public.events set poc_contacts = '[
   {"name":"Shashwat","phone":"6395024768","role":"Lead"}
 ]'::jsonb where id = 'iw-terrascale';
 
--- Event details: deadline, capacity, eligibility, prerequisites, rules (20261206000000_event_details_fields.sql)
+-- Event details: deadline, capacity, eligibility, prerequisites, rules (20261206020000_event_details_fields.sql)
 alter table public.events
   add column if not exists registration_deadline timestamptz,
   add column if not exists capacity integer check (capacity is null or capacity > 0),

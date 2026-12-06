@@ -37,7 +37,7 @@ function hasCoordinator(coordinators: unknown, email: string): boolean {
 }
 
 export async function GET(request: Request) {
-  const admin = await requireAdmin(request);
+  const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
 
   const { data, error } = await getAdminServiceClient()
@@ -54,11 +54,8 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const admin = await requireAdmin(request);
+  const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  if ((admin.role ?? '').toLowerCase() === 'sac') {
-    return jsonError('SAC role cannot modify events.', 403);
-  }
 
   const e = await request.json().catch(() => null);
   if (!e || typeof e !== 'object') return jsonError('Invalid event payload.');
@@ -176,33 +173,50 @@ export async function PUT(request: Request) {
     }
   }
 
-  const isIeeeWeek = typeof e.is_ieee_week === 'boolean' ? e.is_ieee_week : false;
+  let pocContacts: { name: string; phone: string; role: string }[] | undefined;
+  if (e.poc_contacts !== undefined) {
+    if (!Array.isArray(e.poc_contacts) || e.poc_contacts.length > 8) return jsonError('Invalid contact people.');
+    pocContacts = [];
+    for (const p of e.poc_contacts) {
+      const name = typeof p?.name === 'string' ? p.name.trim() : '';
+      if (!name) continue;
+      pocContacts.push({
+        name: name.slice(0, 100),
+        phone: typeof p?.phone === 'string' ? p.phone.trim().slice(0, 20) : '',
+        role: typeof p?.role === 'string' ? p.role.trim().slice(0, 40) : '',
+      });
+    }
+  }
+
+  let isIeeeWeek = typeof e.is_ieee_week === 'boolean' ? e.is_ieee_week : false;
+  let isFeatured: boolean = e.is_featured;
+  let finalRegistrationUrl: string | null = registrationUrl || null;
 
   const client = getAdminServiceClient();
   let finalCoordinators = Array.from(coordinatorSet);
 
   if (isEventCoordinator(admin)) {
+    // Coordinators edit existing events only, and never the link, coordinator list or visibility flags.
     const { data: existing, error: fetchError } = await client
       .from('events')
-      .select('id, coordinators')
+      .select('id, coordinators, registration_url, is_featured, is_ieee_week')
       .eq('id', id)
       .maybeSingle();
 
     if (fetchError) return jsonError('Could not verify event ownership.', 503);
-    if (existing) {
-      if (!hasCoordinator(existing.coordinators, admin.email)) {
-        return jsonError('You can only modify events assigned to you.', 403);
-      }
-      finalCoordinators = Array.isArray(existing.coordinators)
-        ? existing.coordinators
-            .filter((c): c is string => typeof c === 'string')
-            .map((c) => c.trim().toLowerCase())
-            .filter(Boolean)
-        : [admin.email.toLowerCase()];
-    } else {
-      coordinatorSet.add(admin.email.toLowerCase());
-      finalCoordinators = Array.from(coordinatorSet);
+    if (!existing) return jsonError('Event coordinators cannot create events.', 403);
+    if (!hasCoordinator(existing.coordinators, admin.email)) {
+      return jsonError('You can only modify events assigned to you.', 403);
     }
+    finalCoordinators = Array.isArray(existing.coordinators)
+      ? existing.coordinators
+          .filter((c): c is string => typeof c === 'string')
+          .map((c) => c.trim().toLowerCase())
+          .filter(Boolean)
+      : [admin.email.toLowerCase()];
+    finalRegistrationUrl = existing.registration_url ?? null;
+    isFeatured = Boolean(existing.is_featured);
+    isIeeeWeek = Boolean(existing.is_ieee_week);
   }
 
   const row = {
@@ -215,8 +229,8 @@ export async function PUT(request: Request) {
     venue,
     image,
     description,
-    registration_url: registrationUrl || null,
-    is_featured: e.is_featured,
+    registration_url: finalRegistrationUrl,
+    is_featured: isFeatured,
     coordinators: finalCoordinators,
     registration_cost: registrationCost,
     ieee_registration_cost: ieeeRegistrationCost,
@@ -224,6 +238,7 @@ export async function PUT(request: Request) {
     team_size_min: teamSizeMin,
     team_size_max: teamSizeMax,
     is_ieee_week: isIeeeWeek,
+    ...(pocContacts ? { poc_contacts: pocContacts } : {}),
     registration_deadline: registrationDeadline,
     capacity,
     eligibility,
@@ -239,11 +254,10 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const admin = await requireAdmin(request);
+  const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  if ((admin.role ?? '').toLowerCase() === 'sac') {
-    return jsonError('SAC role cannot modify events.', 403);
-  }
+
+  if (isEventCoordinator(admin)) return jsonError('Event coordinators cannot delete events.', 403);
 
   const id = new URL(request.url).searchParams.get('id')?.trim() || '';
   if (!id || id.length > 80 || !ID_RE.test(id)) return jsonError('Event was not found.', 404);

@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     return jsonError('Selected event was not found.', 404);
   }
 
-  // Deadline / capacity (columns may not exist until 20261206000000_event_details_fields.sql is run).
+  // Deadline / capacity (columns may not exist until 20261206020000_event_details_fields.sql is run).
   const { data: limits } = await client
     .from('events')
     .select('registration_deadline, capacity')

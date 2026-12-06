@@ -13,10 +13,11 @@ import {
   MapPin,
   Plus,
   Search,
-  ShieldAlert,
   Sparkles,
   Trash2,
   Users,
+  Upload,
+  X,
   ZoomIn,
 } from 'lucide-react';
 import { useAdmin } from '@/components/admin/AdminContext';
@@ -50,6 +51,25 @@ interface AdminEvent {
   eligibility?: string | null;
   prerequisites?: string | null;
   rules?: string | null;
+  poc_contacts?: PocContact[];
+}
+
+interface PocContact {
+  name: string;
+  phone: string;
+  role: string;
+}
+
+interface OverviewRow {
+  id: string;
+  title: string;
+  chapter: string;
+  date: string;
+  capacity: number | null;
+  is_ieee_week: boolean;
+  registrations: number;
+  participants: number;
+  collected: number;
 }
 
 interface TeamMemberEntry {
@@ -103,6 +123,7 @@ interface EventFormState {
   prerequisites: string;
   rules: string;
   coordinatorsText: string;
+  poc_contacts: PocContact[];
 }
 
 const CATEGORIES: { value: EventCategory; label: string }[] = [
@@ -139,6 +160,7 @@ function emptyForm(coordinatorEmail?: string): EventFormState {
     prerequisites: '',
     rules: '',
     coordinatorsText: coordinatorEmail ? coordinatorEmail.toLowerCase() : '',
+    poc_contacts: [],
   };
 }
 
@@ -177,6 +199,7 @@ function formFromEvent(ev: AdminEvent): EventFormState {
     prerequisites: ev.prerequisites ?? '',
     rules: ev.rules ?? '',
     coordinatorsText: (ev.coordinators ?? []).join(', '),
+    poc_contacts: (ev.poc_contacts ?? []).map((p) => ({ name: p.name ?? '', phone: p.phone ?? '', role: p.role ?? '' })),
   };
 }
 
@@ -205,10 +228,10 @@ export default function AdminEventsPage() {
   const { admin, toast } = useAdmin();
   const role = (admin.role ?? 'admin').toLowerCase();
   const isCoordinator = role === 'event-coordinator';
-  const isSac = role === 'sac';
 
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<OverviewRow[]>([]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | EventCategory>('all');
   const [weekOnly, setWeekOnly] = useState(false);
@@ -217,6 +240,7 @@ export default function AdminEventsPage() {
   const [editing, setEditing] = useState<EventFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [posterUploading, setPosterUploading] = useState(false);
 
   // Registrations Modal
   const [regEvent, setRegEvent] = useState<AdminEvent | null>(null);
@@ -226,20 +250,31 @@ export default function AdminEventsPage() {
   const [regSearch, setRegSearch] = useState('');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
+  const loadOverview = useCallback(() => {
+    adminFetch('/api/admin/events/overview')
+      .then(async (res) => {
+        const data = await res.json();
+        if (res.ok) setOverview(data.events ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
   const loadEvents = useCallback(async () => {
     try {
       const res = await adminFetch('/api/admin/events');
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not load events.');
       setEvents(data.events ?? []);
+      loadOverview();
     } catch (err) {
       toast('error', errorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, loadOverview]);
 
   useEffect(() => {
+    loadOverview();
     let active = true;
     adminFetch('/api/admin/events')
       .then(async (res) => {
@@ -256,7 +291,21 @@ export default function AdminEventsPage() {
     return () => {
       active = false;
     };
-  }, [toast]);
+  }, [toast, loadOverview]);
+
+  const overviewRows = useMemo(
+    () => [...overview].sort((a, b) => b.registrations - a.registrations || a.title.localeCompare(b.title)),
+    [overview],
+  );
+  const overviewTotals = useMemo(
+    () => ({
+      events: overview.length,
+      registrations: overview.reduce((n, r) => n + r.registrations, 0),
+      participants: overview.reduce((n, r) => n + r.participants, 0),
+      collected: overview.reduce((n, r) => n + r.collected, 0),
+    }),
+    [overview],
+  );
 
   const filteredEvents = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -310,6 +359,7 @@ export default function AdminEventsPage() {
         prerequisites: editing.prerequisites.trim(),
         rules: editing.rules.trim(),
         coordinators,
+        poc_contacts: editing.poc_contacts.filter((p) => p.name.trim()),
       };
 
       const res = await adminFetch('/api/admin/events', {
@@ -327,6 +377,25 @@ export default function AdminEventsPage() {
       toast('error', errorMessage(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handlePosterFile(file: File | undefined) {
+    if (!file || !editing) return;
+    setPosterUploading(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('eventId', editing.id);
+      const res = await adminFetch('/api/admin/events/poster', { method: 'POST', body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not upload poster.');
+      setEditing((cur) => (cur ? { ...cur, image: data.url } : cur));
+      toast('success', 'Poster uploaded. Save changes to publish it.');
+    } catch (err) {
+      toast('error', errorMessage(err));
+    } finally {
+      setPosterUploading(false);
     }
   }
 
@@ -436,15 +505,15 @@ export default function AdminEventsPage() {
           <h1 className="display text-4xl text-ink sm:text-5xl">Events & IEEE Week</h1>
           <p className="mt-2 text-sm text-muted">
             {isCoordinator
-              ? 'Manage your assigned events and view student registrations.'
+              ? 'Edit your events and view student registrations.'
               : 'Create events, assign event coordinators, and view registrations.'}
           </p>
         </div>
 
-        {!isSac && (
+        {!isCoordinator && (
           <button
             type="button"
-            onClick={() => setEditing(emptyForm(isCoordinator ? admin.email : undefined))}
+            onClick={() => setEditing(emptyForm())}
             className="btn btn-dark shrink-0"
           >
             <Plus className="h-4 w-4" />
@@ -453,14 +522,53 @@ export default function AdminEventsPage() {
         )}
       </div>
 
-      {isSac && (
-        <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <p>
-            <strong>SAC Role Notice:</strong> You can view events and registrations, but creating or modifying events is restricted to executive committee members and event coordinators.
-          </p>
+      {/* Registrations overview across every event */}
+      <div className="panel mt-6 p-5">
+        <h2 className="text-lg font-bold text-ink">Registrations overview</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ['Events', overviewTotals.events],
+            ['Registrations', overviewTotals.registrations],
+            ['Participants', overviewTotals.participants],
+            ['Collected', `₹${overviewTotals.collected}`],
+          ].map(([label, value]) => (
+            <div key={label as string} className="rounded-2xl bg-paper p-3.5">
+              <p className="text-[11px] font-medium text-muted">{label}</p>
+              <p className="mt-1 text-xl font-bold text-ink">{value}</p>
+            </div>
+          ))}
         </div>
-      )}
+        {overviewRows.length > 0 && (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[34rem] text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
+                  <th className="py-2 pr-3 font-semibold">Event</th>
+                  <th className="px-3 py-2 text-right font-semibold">Registrations</th>
+                  <th className="px-3 py-2 text-right font-semibold">Participants</th>
+                  <th className="py-2 pl-3 text-right font-semibold">Collected</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overviewRows.map((r) => (
+                  <tr key={r.id} className="border-b border-line/60 last:border-0">
+                    <td className="py-2 pr-3">
+                      <p className="font-medium text-ink">{r.title}</p>
+                      <p className="text-[11px] text-muted">{r.chapter}{r.date ? ` · ${r.date}` : ''}</p>
+                    </td>
+                    <td className="px-3 py-2 text-right font-semibold text-ink">
+                      {r.registrations}
+                      {r.capacity ? <span className="font-normal text-muted"> / {r.capacity}</span> : null}
+                    </td>
+                    <td className="px-3 py-2 text-right text-ink-soft">{r.participants}</td>
+                    <td className="py-2 pl-3 text-right text-ink-soft">₹{r.collected}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {/* Search & Filters */}
       <div className="panel mt-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
@@ -509,7 +617,7 @@ export default function AdminEventsPage() {
           <p className="mt-3 text-base font-semibold text-ink">No events found</p>
           <p className="mt-1 text-sm text-muted">
             {isCoordinator
-              ? 'No events are currently assigned to your email. Create a new event or ask an administrator to assign one.'
+              ? 'No events are currently assigned to your email. Ask an administrator to assign one.'
               : 'Try adjusting your search or create a new event.'}
           </p>
         </div>
@@ -611,7 +719,7 @@ export default function AdminEventsPage() {
                     View Registrations
                   </button>
 
-                  {!isSac && (
+                  {(
                     <>
                       <button
                         type="button"
@@ -621,6 +729,7 @@ export default function AdminEventsPage() {
                         <Edit2 className="h-4 w-4" />
                         Edit
                       </button>
+                      {!isCoordinator && (
                       <button
                         type="button"
                         disabled={deletingId === ev.id}
@@ -630,6 +739,7 @@ export default function AdminEventsPage() {
                       >
                         {deletingId === ev.id ? <Spinner className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
                       </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -727,14 +837,39 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
-              <Field label="Poster Image URL" htmlFor="ev-image" required className="sm:col-span-2">
-                <Input
-                  id="ev-image"
-                  required
-                  value={editing.image}
-                  onChange={(e) => setEditing({ ...editing, image: e.target.value })}
-                  placeholder="/images/events/poster.jpg or https://..."
-                />
+              <Field label="Poster" htmlFor="ev-image" required className="sm:col-span-2">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  {editing.image && (
+                    <img src={editing.image} alt="Poster preview" className="h-28 w-20 shrink-0 rounded-xl border border-line bg-paper object-cover" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Input
+                      id="ev-image"
+                      required
+                      value={editing.image}
+                      onChange={(e) => setEditing({ ...editing, image: e.target.value })}
+                      placeholder="/images/events/poster.jpg or https://..."
+                    />
+                    {editing.isNew ? (
+                      <p className="text-xs text-muted">Save the event first, then edit it to upload a poster image.</p>
+                    ) : (
+                      <label className="btn inline-flex cursor-pointer border border-line bg-white text-ink hover:bg-paper">
+                        {posterUploading ? <Spinner /> : <Upload className="h-4 w-4" />}
+                        {posterUploading ? 'Uploading...' : 'Upload poster (PNG, JPG, WebP, up to 5 MB)'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          disabled={posterUploading}
+                          onChange={(e) => {
+                            void handlePosterFile(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
               </Field>
 
               <Field label="Non-IEEE Fee (₹)" htmlFor="ev-cost" required>
@@ -814,6 +949,7 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
+              {!isCoordinator && (
               <Field label="External Registration URL" htmlFor="ev-reg-url" optional className="sm:col-span-2">
                 <Input
                   id="ev-reg-url"
@@ -822,6 +958,7 @@ export default function AdminEventsPage() {
                   placeholder="https://..."
                 />
               </Field>
+              )}
 
               <Field label="Description" htmlFor="ev-desc" required className="sm:col-span-2">
                 <textarea
@@ -865,10 +1002,51 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-ink">Contact people <span className="text-xs font-normal text-muted">(shown on the event page)</span></p>
+                  <button
+                    type="button"
+                    disabled={editing.poc_contacts.length >= 8}
+                    onClick={() => setEditing({ ...editing, poc_contacts: [...editing.poc_contacts, { name: '', phone: '', role: 'Event coordinator' }] })}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-paper disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {editing.poc_contacts.map((p, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_9rem_9rem_auto] items-center gap-2">
+                      {(['name', 'phone', 'role'] as const).map((k) => (
+                        <Input
+                          key={k}
+                          aria-label={`Contact ${k}`}
+                          value={p[k]}
+                          placeholder={k === 'name' ? 'Name' : k === 'phone' ? 'Phone' : 'Role'}
+                          onChange={(e) =>
+                            setEditing({ ...editing, poc_contacts: editing.poc_contacts.map((c, j) => (j === i ? { ...c, [k]: e.target.value } : c)) })
+                          }
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        aria-label="Remove contact"
+                        onClick={() => setEditing({ ...editing, poc_contacts: editing.poc_contacts.filter((_, j) => j !== i) })}
+                        className="rounded-full p-2 text-muted hover:bg-red-50 hover:text-red-600"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  {editing.poc_contacts.length === 0 && <p className="text-xs text-muted">No contacts added.</p>}
+                </div>
+              </div>
+
+              {!isCoordinator && (
               <Field
                 label="Assigned Coordinators"
                 htmlFor="ev-coordinators"
-                optional={!isCoordinator}
+                optional
                 hint={
                   isCoordinator
                     ? 'Locked to your coordinator account. Privileged admins can assign additional coordinators.'
@@ -884,8 +1062,10 @@ export default function AdminEventsPage() {
                   placeholder="coord1@bmsce.ac.in, coord2@bmsce.ac.in"
                 />
               </Field>
+              )}
             </div>
 
+            {!isCoordinator && (
             <div className="flex flex-wrap gap-6 pt-2">
               <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
                 <input
@@ -907,6 +1087,7 @@ export default function AdminEventsPage() {
                 Featured Event
               </label>
             </div>
+            )}
 
             <div className="flex justify-end gap-3 border-t border-line pt-4">
               <button

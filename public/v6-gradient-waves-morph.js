@@ -3423,6 +3423,9 @@ window.__v6Env = (function () {
       mainEl.style.fontSize = `${mainFontPx}px`;
       mainEl.innerHTML = layout.stacked ? "IEEE<br>WEEK" : "IEEE WEEK";
       mainEl.style.top = `${layout.mainY * 100}%`;
+      // The canvas centres its text on the font's "middle" baseline; a CSS line box sits ~7.5% of the font size lower.
+      // Without this lift the flying wordmark lands 8-20px below the WebGL one and visibly jumps when they swap.
+      mainEl.style.marginTop = `${(-0.075 * mainFontPx).toFixed(2)}px`;
       mainEl.style.textAlign = "center";
       mainEl.style.lineHeight = layout.stacked ? `${(layout.lineGap * boxH) / mainFontPx}` : "";
     }
@@ -3430,7 +3433,12 @@ window.__v6Env = (function () {
       subRowEl.style.gap = `${lineGapPx}px`;
       subRowEl.style.top = `${layout.subY * 100}%`;
     }
-    if (subEl) subEl.style.fontSize = `${subFontPx}px`;
+    if (subEl) {
+      subEl.style.fontSize = `${subFontPx}px`;
+      // Same line-box vs canvas-"middle" difference as the main wordmark (the rules beside it stay put)
+      subEl.style.position = "relative";
+      subEl.style.top = `${(-0.082 * subFontPx).toFixed(2)}px`;
+    }
     lineEls.forEach((line) => {
       line.style.width = `${lineLenPx}px`;
       line.style.height = `${lineWidthPx}px`;

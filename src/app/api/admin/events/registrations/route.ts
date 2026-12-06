@@ -14,7 +14,7 @@ function hasCoordinator(coordinators: unknown, email: string): boolean {
 }
 
 export async function GET(request: Request) {
-  const admin = await requireAdmin(request);
+  const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
 
   const eventId = new URL(request.url).searchParams.get('eventId')?.trim() || '';

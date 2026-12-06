@@ -168,13 +168,15 @@ export default function HomePage() {
     let lastTime = performance.now();
 
     const applyProgress = (p: number) => {
-      const heroOut = smoothstep(0.02, 0.55, p);
+      // The wordmark leaves completely before the theme text starts to appear. Overlapping them put two
+      // half-faded layers of text on top of each other mid-scroll.
+      const heroOut = smoothstep(0.02, 0.34, p);
       const heroOpacity = 1 - heroOut;
       const heroScale = 1 - heroOut * 0.04;
       const heroY = -heroOut * 24;
 
-      // About settles by 0.75 and then holds still before the events section arrives
-      const aboutIn = smoothstep(0.28, 0.75, p);
+      // About settles by 0.74 and then holds still before the events section arrives
+      const aboutIn = smoothstep(0.36, 0.74, p);
       const aboutY = (1 - aboutIn) * 28;
       const interactive = aboutIn > 0.5;
 

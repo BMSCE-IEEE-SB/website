@@ -7,8 +7,14 @@ All notable changes to the **BMSCE IEEE Student Branch Website** will be documen
 ## [Unreleased]
 
 ### Added
+- **Profile Correction Workflow**:
+  - Members can request corrections to first name, last name, USN, department, year of study, phone, and IEEE member ID from `/account`.
+  - Admins can review, approve, or reject requests at `/admin/corrections`.
+  - Added `profile_edit_requests`, protected-profile update enforcement, one-pending-request-per-field uniqueness, atomic decision RPC, and audit logging.
+- **Registration Desk QR**: Added `/desk-qr` for dynamically calculating chapter totals and displaying a desk-payment UPI QR.
 - **Dynamic Membership Drive Status & Guarded Intake**:
   - Dynamic Drive State helper (`loadDriveStatus()` in `src/lib/pricing.ts`) querying Supabase `membership_config.is_drive_open` with fallback to demo settings and build-time flag.
+  - The code-level `MEMBERSHIP_DRIVE_OPEN` value now acts as a hard kill switch and must agree with the database/demo state before registration opens.
   - Closed Drive Protective Route Guards: When the drive is inactive, `/membership/profile` and `/membership/chapters` automatically redirect to `/membership/register`, which renders a dedicated "Drive has ended / Applications Closed" screen with clear guidance directing applicants to Member Portal or `/ieeextreme`.
   - Reactive Front-End CTA Updates: Dynamic status synchronization across `Header`, `Hero`, `Footer`, `PricingBreakdown`, and `login` views reflecting live open/closed states.
   - Admin Drive Status Feedback: Real-time visual status badges in `/admin/settings` clarifying front-end behavior and application acceptance when toggling between "Active / Open" and "Closed".
@@ -49,6 +55,8 @@ All notable changes to the **BMSCE IEEE Student Branch Website** will be documen
 - **Mobile Menu Bug**: Fixed the mobile hamburger menu incorrectly rendering with 0px height due to nested CSS positioning constraints.
 
 ### Changed
+- **IEEEXtreme 20.0 Registration Closed**: `/ieeextreme/register` now displays a closed notice, while the registration and member-validation APIs reject all new submissions. Existing team and proctor management remains available.
+- **Exact Phone Validation**: Profile correction and initial profile phone checks now require exactly 10 digits.
 - **Profile Name Split**: Split `full_name` into `first_name` and `last_name` in the database, registration flow, profile settings, admin portal, and Google Sheets export for better data structuring.
 - **SSIT Chapter Updates**: Updated SSIT chapter details with accurate flagship events, major events, future events, and removed the `comingSoon` status.
 - **Chapter Card Visuals**: Replaced stock laptop photography with official chapter logos embedded directly in card backgrounds; removed redundant corner logo badges.

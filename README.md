@@ -20,12 +20,14 @@ The public landing page (chapters, team, partnerships) and the membership regist
 | `/account` | Member portal: digital card, status tracker, payment resubmission |
 | `/admin/login` | Executive administrator sign in |
 | `/admin/orders` | Orders ledger, payment proof verification, and receipt dispatch |
+| `/admin/corrections` | Review member profile correction requests |
 | `/admin/announcement` | Sitewide announcement banner editor |
 | `/admin/team` | Executive team access & whitelist manager |
 | `/admin/settings` | Membership drive status, base fee, UPI VPA & treasurer settings |
+| `/desk-qr` | Registration-desk UPI QR for cash/desk enrollment totals |
 | `/privacy`, `/terms`, `/refund` | Official student branch legal & policy pages |
 | `/ieeextreme` | IEEEXtreme 20.0 public landing page (rules, countdown, FAQ) |
-| `/ieeextreme/register` | Multi-step lead-delegated team registration flow (1–3 members) |
+| `/ieeextreme/register` | Registrations-closed notice; team registration submissions are rejected |
 | `/ieeextreme/success` | Post-registration gateway & official IEEE vTools confirmation |
 | `/ieeextreme/team` | Team Lead dashboard for roster, assigned proctor & lock status |
 | `/admin/xtreme` | IEEEXtreme teams management, proctor assignment, and CSV export |
@@ -55,9 +57,14 @@ All landing-page text, chapters, testimonials, FAQs and ExeCom members are in `s
 - **Member Dashboard** (`/account`):
   - Real-time status tracking (`Pending Verification`, `Verified`, or `Rejected`).
   - **Interactive Resubmission** (`/api/checkout/resubmit`): If an application is rejected with admin feedback, students can resubmit a clear screenshot and correct their UTR directly without re-ordering.
+- **Profile Correction Requests**:
+  - Profiles lock after the initial save; members use `/account` or the locked profile page to submit a correction for an approved field.
+  - `/api/profile/edit-requests` validates requests, and `/api/admin/edit-requests` lets privileged admins approve or reject them.
+  - Approval applies the change server-side and is recorded in the admin audit log. A database trigger prevents ordinary members from directly changing protected profile fields.
 - **Dynamic Drive Gating & Route Protection**:
   - Live drive state fetched via `loadDriveStatus()` from `membership_config.is_drive_open` (and demo storage).
-  - When closed, all CTAs across the site adapt automatically to point to IEEEXtreme 20.0, and applicants navigating to `/membership/register`, `/membership/profile`, or `/membership/chapters` are protected by route guards displaying an official closure notice with instant pathways to the Member Portal and IEEEXtreme.
+  - `MEMBERSHIP_DRIVE_OPEN` is a hard code-level kill switch. Both the code switch and `is_drive_open` must allow registration.
+  - When closed, applicants navigating to `/membership/register`, `/membership/profile`, `/membership/chapters`, or `/membership/checkout` are protected by route guards and cannot create new applications. Existing member details remain viewable through `/account`.
 
 ---
 
@@ -104,8 +111,16 @@ Interactive Bento grid showcasing all 5 technical chapters and affinity groups:
 
 ---
 
-### ⚡ 5. IEEEXtreme 20.0 Registration & Proctor Gateway
-A state-driven portal for the global 24-hour programming competition hosted on campus for BMSCE students (competing globally on October 31, 2026):
+### ⚡ 5. IEEEXtreme 20.0 Registration Gateway
+A state-driven portal for the global 24-hour programming competition hosted on campus for BMSCE students (competing globally on October 31, 2026). Registration for IEEEXtreme 20.0 is currently closed:
+- `/ieeextreme/register` displays an official closed notice.
+- `/api/xtreme/register` rejects every new registration request.
+- `/api/xtreme/validate-member` rejects every member-validation request while closed.
+- Existing teams, proctor assignments, team dashboards, and admin management remain available.
+
+If the event reopens, restore registration only through an intentional code/configuration change and re-enable the strict server-side roster checks.
+
+Archived implementation areas retained for event history and reopening:
 - **Lead-Delegated Registration Model** (`/ieeextreme/register`):
   - Only the Team Lead logs in to represent the squad, entering academic and contact information for 1 to 3 members (solo allowed, maximum 3).
   - Lead details feature an "Email (Associated with IEEE)" input used for official correspondence and auto-claiming organizer-created teams.
@@ -202,6 +217,8 @@ SMTP_FROM="BMSCE IEEE" <ieee.sb@bmsce.ac.in>
 ```
 
 The service-role key must remain server-only: never rename it with a `NEXT_PUBLIC_` prefix. All checkout submissions, proof uploads, status mutations, manual receipts, settings updates, and admin tasks are processed strictly through server API endpoints (`/api/checkout/*` and `/api/admin/*`) utilizing this secret key. Direct client-side writes to sensitive tables are blocked by Supabase Row-Level Security. Deploy the application only after the migration succeeds, and verify registration, proof upload, admin verification, receipt delivery, manual-receipt auditing, and denial of direct client writes. Keep the Supabase backup until those checks pass.
+
+For profile correction requests, apply `supabase/migrations/20261207090000_profile_edit_requests.sql`. It creates the request table and unique pending-request constraint, locks protected profile fields against ordinary member updates, and adds the atomic `decide_profile_edit_request` approval/rejection RPC.
 
 ---
 

@@ -56,6 +56,7 @@ Click **"Deploy"**. Within ~60 seconds, Vercel will build all 32+ pages and API 
 2. **Database Provisioning**:
    - For a **fresh database**: Execute `supabase/schema.sql`, then apply `supabase/migrations/20260927003133_security_remediation.sql`.
    - For an **existing database**: Take a backup and apply `supabase/migrations/20260927003133_security_remediation.sql`. **Do not** re-run `schema.sql` over an existing live database.
+   - Apply `supabase/migrations/20261207090000_profile_edit_requests.sql` when profile correction requests are enabled. It also creates the atomic admin-decision RPC and protected profile update trigger.
    - For **IEEEXtreme 20.0 (Hackathon Gateway)**:
      - When ready to enable hackathon registrations on the live Supabase project, execute the migration sequence in order:
        1. `supabase/migrations/20261016140000_ieeextreme_tables.sql` (base tables: `ieee_member_2026`, `xtreme_teams`, `xtreme_members`, RLS policies, registration RPC)
@@ -75,7 +76,8 @@ Click **"Deploy"**. Within ~60 seconds, Vercel will build all 32+ pages and API 
    - **Admin Verification**: Sign into `/admin/login`, review orders on `/admin/orders`, test signed URL payment proof viewing, approve an order, and test on-demand receipt delivery (`/api/send-receipt`) with PDF attachment.
    - **Manual Receipts**: Test issuing an offline receipt via the "Issue Manual Receipt" modal and verify entry in `issued_receipts` and `admin_audit_log`.
    - **Admin Management**: Test the Announcement Bar toggle (`/admin/announcement`), Team Whitelist (`/admin/team`), and Drive Settings (`/admin/settings`). Test toggling the Drive Status between Open and Closed in settings to confirm public CTAs dynamically update and that applicant route guards (`/membership/register`, `/membership/profile`, `/membership/chapters`) trigger the closed screen as expected.
-   - **IEEEXtreme Gateway & Branding**: Verify public landing page at `/ieeextreme`, confirming official Region 10 20.0 logos, watermarks, and badges render cleanly. Test multi-step team lead registration at `/ieeextreme/register`, team dashboard at `/ieeextreme/team`, vTools registration confirmation, and executive squad management at `/admin/xtreme` (proctor capacity tracking, squad creation, full roster editing, email copying, bulk import, and roster exports).
+   - **IEEEXtreme Gateway & Branding**: Verify the public landing page at `/ieeextreme` and confirm that `/ieeextreme/register` shows a closed notice. Confirm both `/api/xtreme/register` and `/api/xtreme/validate-member` reject new submissions. Existing team dashboard and `/admin/xtreme` management should remain accessible.
+   - **Profile Corrections**: Submit a correction from `/account`, confirm it appears at `/admin/corrections`, and test both approval and rejection. Approval must update the profile and create an audit entry.
    - **Security Check**: Confirm direct anonymous or authenticated client writes to `orders`, `membership_config`, and `admin_whitelist` are rejected by Row-Level Security.
 
 ---

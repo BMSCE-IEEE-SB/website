@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ieeeWeekFontVars } from "@/components/ieee-week/fonts";
 
 // Link previews (WhatsApp, Instagram DMs, etc.). The image comes from opengraph-image.png in this folder.
 export const metadata: Metadata = {
@@ -29,5 +30,10 @@ export const viewport: Viewport = {
 };
 
 export default function IeeeWeekLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  // display: contents, so the wrapper only carries the font variables and adds no box to the layout.
+  return (
+    <div className={ieeeWeekFontVars} style={{ display: "contents" }}>
+      {children}
+    </div>
+  );
 }

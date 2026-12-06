@@ -391,7 +391,7 @@ export const chapters: Chapter[] = [
   },
 ];
 
-export type EventCategory = 'hackathon' | 'ideathon' | 'workshop' | 'summit' | 'talk';
+export type EventCategory = 'hackathon' | 'ideathon' | 'workshop' | 'summit' | 'talk' | 'non-technical';
 
 export type SiteEvent = {
   id: string;

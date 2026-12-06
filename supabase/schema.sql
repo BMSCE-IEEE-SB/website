@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS public.announcement (
 CREATE TABLE IF NOT EXISTS public.events (
   id text PRIMARY KEY,
   title text NOT NULL,
-  category text NOT NULL CHECK (category IN ('workshop', 'hackathon', 'ideathon', 'summit', 'talk')),
+  category text NOT NULL CHECK (category IN ('workshop', 'hackathon', 'ideathon', 'summit', 'talk', 'non-technical')),
   chapter text NOT NULL,
   date date NOT NULL,
   time text,

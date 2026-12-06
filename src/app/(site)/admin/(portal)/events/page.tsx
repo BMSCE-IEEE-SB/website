@@ -25,7 +25,7 @@ import { adminFetch } from '@/lib/admin-api';
 import { Alert, Field, Input, Modal, PageLoader, Select, Spinner } from '@/components/ui/form';
 import { cn, errorMessage, formatDateTime } from '@/lib/utils';
 
-type EventCategory = 'workshop' | 'hackathon' | 'ideathon' | 'summit' | 'talk';
+type EventCategory = 'workshop' | 'hackathon' | 'ideathon' | 'summit' | 'talk' | 'non-technical';
 
 interface AdminEvent {
   id: string;
@@ -132,6 +132,7 @@ const CATEGORIES: { value: EventCategory; label: string }[] = [
   { value: 'ideathon', label: 'Ideathon' },
   { value: 'summit', label: 'Summit' },
   { value: 'talk', label: 'Talk' },
+  { value: 'non-technical', label: 'Non-technical' },
 ];
 
 function emptyForm(coordinatorEmail?: string): EventFormState {

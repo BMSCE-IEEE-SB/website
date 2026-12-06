@@ -8,7 +8,7 @@ import {
 import { isSafeLink } from '@/lib/server/input';
 
 export const runtime = 'nodejs';
-const categories = ['workshop', 'hackathon', 'ideathon', 'summit', 'talk'];
+const categories = ['workshop', 'hackathon', 'ideathon', 'summit', 'talk', 'non-technical'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ID_RE = /^[a-z0-9-]+$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

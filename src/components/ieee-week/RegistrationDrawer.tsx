@@ -145,7 +145,9 @@ function normalizeEvent(raw: RegisterableEvent | Record<string, unknown>, idx: n
 }
 
 // Mobile + a11y rules. Inline styles win by default, so these use !important.
+// .rd-root resets the text styles the IEEE Week page puts on <body> (uppercase, heavy) so the drawer reads the same on every page.
 const DRAWER_CSS = `
+.rd-root { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif; font-size: 16px; font-weight: 400; line-height: 1.5; letter-spacing: normal; text-transform: none; }
 .rd-drawer *, .rd-drawer *::before, .rd-drawer *::after { box-sizing: border-box; }
 .rd-drawer :focus-visible { outline: 2px solid #f4c44e !important; outline-offset: 2px; }
 .rd-upload:focus-within { outline: 2px solid #f4c44e; outline-offset: 2px; }
@@ -417,6 +419,19 @@ export default function RegistrationDrawer({
       if (window.history.state?.iwDrawer) window.history.back();
     };
   }, [isDrawerOpen, requestClose]);
+
+  // While open the page underneath stays put, and the IEEE Week scroll scene ignores scrolling (html.iw-drawer-open).
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const root = document.documentElement;
+    const prevOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    root.classList.add("iw-drawer-open");
+    return () => {
+      root.style.overflow = prevOverflow;
+      root.classList.remove("iw-drawer-open");
+    };
+  }, [isDrawerOpen]);
 
   // ESC closes; focus moves into the drawer on open.
   useEffect(() => {

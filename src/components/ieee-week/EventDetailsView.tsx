@@ -1,6 +1,7 @@
 "use client";
 
 import { NO_REGISTRATION_EVENTS } from "./noRegistration";
+import { externalRegistrationUrl, openExternalRegistration } from "./externalRegistration";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -689,7 +690,11 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                 {!NO_REGISTRATION_EVENTS.has(event.id) && (
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(true)}
+                  onClick={() => {
+                    const external = externalRegistrationUrl(event);
+                    if (external) openExternalRegistration(external);
+                    else setDrawerOpen(true);
+                  }}
                   disabled={status !== "open"}
                   style={{
                     display: "inline-flex",

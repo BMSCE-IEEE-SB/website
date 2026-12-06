@@ -1,6 +1,7 @@
 "use client";
 
 import { NO_REGISTRATION_EVENTS } from "./noRegistration";
+import { externalRegistrationUrl, openExternalRegistration } from "./externalRegistration";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Calendar, MapPin, Sparkles } from "lucide-react";
@@ -41,6 +42,7 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     time: raw.time ? String(raw.time) : undefined,
     category: raw.category ? String(raw.category) : undefined,
     description: raw.description ? String(raw.description) : undefined,
+    registration_url: raw.registration_url ? String(raw.registration_url) : undefined,
     registration_deadline: raw.registration_deadline ? String(raw.registration_deadline) : undefined,
     capacity: typeof raw.capacity === "number" ? raw.capacity : undefined,
     seats_left: typeof raw.seats_left === "number" ? raw.seats_left : undefined,
@@ -571,6 +573,11 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    const external = externalRegistrationUrl(ev);
+                    if (external) {
+                      openExternalRegistration(external);
+                      return;
+                    }
                     setSelectedEvent(ev);
                     setDrawerOpen(true);
                   }}
@@ -806,6 +813,11 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
               if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
               if (NO_REGISTRATION_EVENTS.has(target.id)) return;
+              const external = externalRegistrationUrl(target);
+              if (external) {
+                openExternalRegistration(external);
+                return;
+              }
               setSelectedEvent(target);
               setDrawerOpen(true);
             }}

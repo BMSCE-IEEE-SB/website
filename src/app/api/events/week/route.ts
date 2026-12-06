@@ -4,7 +4,7 @@ import { getAdminServiceClient, jsonError } from '@/lib/server/supabase-admin';
 export const dynamic = 'force-dynamic';
 
 const EVENT_COLUMNS =
-  'id, title, category, chapter, date, time, venue, image, description, registration_cost, ieee_registration_cost, upi_id, team_size_min, team_size_max, is_ieee_week, is_featured, coordinators';
+  'id, title, category, chapter, date, time, venue, image, description, registration_cost, ieee_registration_cost, upi_id, team_size_min, team_size_max, is_ieee_week, is_featured, coordinators, registration_url';
 
 // Added by 20261204030000_event_poc_contacts.sql. Asked for separately so the events list still loads
 // if the site ships before that SQL has been run.

@@ -37,6 +37,7 @@ export interface RegisterableEvent {
   src?: string;
   registration_cost?: number;
   ieee_registration_cost?: number;
+  registration_url?: string | null;
   upi_id?: string;
   team_size_min?: number;
   team_size_max?: number;

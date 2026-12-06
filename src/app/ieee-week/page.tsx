@@ -11,6 +11,7 @@ import RegistrationDrawer, {
 } from "../../components/ieee-week/RegistrationDrawer";
 import ScheduleView, { type EventsStatus } from "../../components/ieee-week/ScheduleView";
 import type { WeekEvent } from "../../components/ieee-week/scheduleUtils";
+import { externalRegistrationUrl, openExternalRegistration } from "../../components/ieee-week/externalRegistration";
 import { haptic, posterTransition } from "../../components/ieee-week/motion";
 import "../../components/ieee-week/motion.css";
 import "../../components/ieee-week/ieee-week-mobile.css";
@@ -72,6 +73,11 @@ export default function HomePage() {
 
   const openRegister = useCallback((ev: WeekEvent) => {
     haptic(10);
+    const external = externalRegistrationUrl(ev);
+    if (external) {
+      openExternalRegistration(external);
+      return;
+    }
     posterTransition(
       findPoster(ev.id),
       () => {
@@ -389,6 +395,11 @@ export default function HomePage() {
                 }}
                 onSelect={(_idx: number, item: { event?: RegisterableEvent }) => {
                   haptic(10);
+                  const external = externalRegistrationUrl(item?.event);
+                  if (external) {
+                    openExternalRegistration(external);
+                    return;
+                  }
                   setSelectedEvent(item?.event ?? null);
                   setRegOpen(true);
                 }}

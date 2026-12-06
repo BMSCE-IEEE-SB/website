@@ -12,14 +12,13 @@ import AuthShell from '@/components/membership/AuthShell';
 import PasswordField from '@/components/membership/PasswordField';
 import DemoNotice from '@/components/membership/DemoNotice';
 import { errorMessage } from '@/lib/utils';
-import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 export default function RegisterPage() {
   const router = useRouter();
   const demo = isDemoMode();
   const { user } = useSession();
-  const [isDriveOpen, setIsDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+  const [isDriveOpen, setIsDriveOpen] = useState(false);
   const [checkingDrive, setCheckingDrive] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -176,7 +175,7 @@ export default function RegisterPage() {
     </ul>
   );
 
-  if (user === undefined || (checkingDrive && !MEMBERSHIP_DRIVE_OPEN)) return <PageLoader />;
+  if (user === undefined || checkingDrive) return <PageLoader />;
 
   if (pendingEmail) {
     return (
@@ -189,7 +188,7 @@ export default function RegisterPage() {
           <p className="mt-3 max-w-sm text-ink-soft">
             We sent a verification link to <strong className="text-ink">{pendingEmail}</strong>. Open it to confirm your email and continue.
           </p>
-          <Link href="/login" className="btn btn-ghost mt-8">I&apos;ve verified, sign me in</Link>
+          <Link href={`/login?redirect=${nextPath}`} className="btn btn-ghost mt-8">I&apos;ve verified, sign me in</Link>
         </div>
       </AuthShell>
     );
@@ -212,7 +211,7 @@ export default function RegisterPage() {
               </>
             ) : (
               <Link href="/account" className="btn btn-primary btn-lg w-full">
-                Go to my portal <ArrowRight className="h-4 w-4" />
+                Open my portal <ArrowRight className="h-4 w-4" />
               </Link>
             )}
             <button type="button" onClick={() => clearUserSession()} className="btn btn-lg w-full text-muted hover:text-ink">

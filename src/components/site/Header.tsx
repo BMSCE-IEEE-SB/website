@@ -11,7 +11,7 @@ import { clearUserSession } from '@/lib/auth';
 import { useSession } from '@/lib/useSession';
 import { cn } from '@/lib/utils';
 import { REGISTRATION_ONLY_MODE } from '@/config/temporary-launch';
-import { MEMBERSHIP_DRIVE_OPEN, primaryJoinCta } from '@/config/membership';
+import { primaryJoinCta } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 function initialsOf(name?: string, email?: string) {
@@ -29,7 +29,7 @@ export default function Header() {
   const router = useRouter();
   const { user, name } = useSession();
   const [open, setOpen] = useState(false);
-  const [driveOpen, setDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+  const [driveOpen, setDriveOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -260,7 +260,7 @@ export default function Header() {
                   <button
                     key={item.href}
                     type="button"
-                    onClick={() => showComingSoon(`${item.label} section coming soon! Membership drive 2026 is currently live.`)}
+                    onClick={() => showComingSoon(driveOpen ? `${item.label} section coming soon! Membership drive 2026 is currently live.` : `${item.label} section coming soon!`)}
                     className="relative rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink cursor-pointer"
                   >
                     {item.label}
@@ -397,7 +397,7 @@ export default function Header() {
                         type="button"
                         onClick={() => {
                           close();
-                          showComingSoon(`${item.label} section coming soon! Membership drive 2026 is currently live.`);
+                          showComingSoon(driveOpen ? `${item.label} section coming soon! Membership drive 2026 is currently live.` : `${item.label} section coming soon!`);
                         }}
                         className="flex w-full items-center justify-between border-b border-line py-4 text-left font-display text-3xl font-extrabold text-ink"
                         style={{ fontStretch: '110%' }}

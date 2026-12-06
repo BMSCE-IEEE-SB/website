@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { ArrowRight, Briefcase, Compass, Sparkles, Trophy, Users, Zap } from 'lucide-react';
+import { Briefcase, Compass, Sparkles, Trophy, Users, Zap } from 'lucide-react';
 import Reveal from '@/components/site/Reveal';
 import NetworkCanvas from '@/components/site/NetworkCanvas';
 import { SectionLabel } from '@/components/site/BrandShapes';
 import PricingBreakdown from '@/components/membership/PricingBreakdown';
 import Faq from '@/components/membership/Faq';
-import { MEMBERSHIP_DRIVE_OPEN, MEMBERSHIP_DRIVE_YEAR } from '@/config/membership';
+import MembershipHeroCta from '@/components/membership/MembershipHeroCta';
 
 export const metadata: Metadata = {
   title: 'Become a member',
@@ -61,28 +60,11 @@ export default function MembershipPage() {
               <br />
               <span className="text-brand-orange">Get the network.</span>
             </h1>
-            {!MEMBERSHIP_DRIVE_OPEN && (
-              <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">
-                {MEMBERSHIP_DRIVE_YEAR} drive has ended — registrations are closed for now
+            <MembershipHeroCta>
+              <p className="lead mt-6 max-w-lg">
+                One membership gets you into IEEE worldwide, the BMSCE IEEE Student Branch and any chapters you pick. Registration takes about five minutes.
               </p>
-            )}
-            <p className="lead mt-6 max-w-lg">
-              One membership gets you into IEEE worldwide, the BMSCE IEEE Student Branch and any chapters you pick. Registration takes about five minutes.
-            </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              {MEMBERSHIP_DRIVE_OPEN ? (
-                <Link href="#pricing" className="btn btn-primary btn-lg">
-                  See pricing & register <ArrowRight className="h-4 w-4" />
-                </Link>
-              ) : (
-                <Link href="/ieee-week" className="btn btn-primary btn-lg">
-                  Explore IEEE Week <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
-              <Link href="/login" className="btn btn-ghost btn-lg bg-white/60">
-                Already applied? Sign in
-              </Link>
-            </div>
+            </MembershipHeroCta>
           </div>
         </div>
       </section>

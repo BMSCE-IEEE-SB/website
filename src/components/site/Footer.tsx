@@ -7,11 +7,13 @@ import { BRANCH, chapters, contactInfo, socialLinks } from '@/data/site';
 import SocialIcon from './SocialIcon';
 import { BrandDots } from './BrandShapes';
 import { REGISTRATION_ONLY_MODE } from '@/config/temporary-launch';
-import { MEMBERSHIP_DRIVE_OPEN, primaryJoinCta } from '@/config/membership';
+import { primaryJoinCta } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
+import { useSession } from '@/lib/useSession';
 
 export default function Footer() {
-  const [driveOpen, setDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+  const [driveOpen, setDriveOpen] = useState(false);
+  const { user } = useSession();
   const [isLocalhost] = useState(() => {
     if (typeof window === 'undefined') return false;
     const h = window.location.hostname;
@@ -55,7 +57,7 @@ export default function Footer() {
         driveOpen
           ? { label: 'Become a member', href: '/membership/register' }
           : { label: primaryJoinCta(driveOpen).label, href: primaryJoinCta(driveOpen).href },
-        { label: 'Member portal', href: '/login' },
+        { label: 'Member portal', href: user ? '/account' : '/login' },
         { label: 'Privacy policy', href: '/privacy' },
         { label: 'Terms of use', href: '/terms' },
         { label: 'Refund policy', href: '/refund' },

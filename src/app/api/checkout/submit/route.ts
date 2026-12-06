@@ -41,6 +41,20 @@ export async function POST(request: Request) {
     if (signedError || !signed?.signedUrl) return jsonError('Payment proof could not be found. Upload it again.', 400);
   }
 
+  // Duplicate UTR guard (defense in depth — the DB partial unique index
+  // orders_utr_unique_live is the backstop). Catches the common case with a
+  // clear message before the RPC runs.
+  if (paymentMethod === 'UPI' && utr) {
+    const { data: dup } = await client.from('orders')
+      .select('id')
+      .eq('utr_reference', utr)
+      .in('status', ['pending', 'verified'])
+      .limit(1);
+    if (dup && dup.length > 0) {
+      return jsonError('This UPI reference has already been used for another application. Check your payment app for the correct 12-digit UTR.', 409);
+    }
+  }
+
   const { data, error } = await client.rpc('submit_checkout_intent', {
     p_user_id: user.id,
     p_intent_id: body.intentId,
@@ -49,7 +63,14 @@ export async function POST(request: Request) {
     p_tshirt_size: body.tshirtSize,
     p_payment_method: paymentMethod,
   });
-  if (error || !data) return jsonError('Your application could not be submitted. Refresh and try again.', 409);
+  if (error) {
+    // 23505 = the unique index caught a race (two submits in flight).
+    if ((error as { code?: string }).code === '23505') {
+      return jsonError('This UPI reference has already been used for another application. Check your payment app for the correct 12-digit UTR.', 409);
+    }
+    return jsonError('Your application could not be submitted. Refresh and try again.', 409);
+  }
+  if (!data) return jsonError('Your application could not be submitted. Refresh and try again.', 409);
   const response = Response.json({ orderId: data }, { headers: { 'Cache-Control': 'no-store' } });
   response.headers.set(
     'Set-Cookie',

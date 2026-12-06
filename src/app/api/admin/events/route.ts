@@ -116,13 +116,13 @@ export async function PUT(request: Request) {
     coordinatorSet.add(clean);
   }
 
-  const registrationCost = e.registration_cost === undefined ? 0 : Number(e.registration_cost);
+  let registrationCost = e.registration_cost === undefined ? 0 : Number(e.registration_cost);
   if (!Number.isFinite(registrationCost) || registrationCost < 0) {
     return jsonError('Registration cost must be 0 or greater.');
   }
 
   const rawIeeeCost = e.ieee_registration_cost;
-  const ieeeRegistrationCost =
+  let ieeeRegistrationCost =
     rawIeeeCost === undefined ||
     rawIeeeCost === null ||
     (typeof rawIeeeCost === 'string' && rawIeeeCost.trim() === '')
@@ -132,7 +132,7 @@ export async function PUT(request: Request) {
     return jsonError('IEEE registration cost must be 0 or greater.');
   }
 
-  const upiId =
+  let upiId =
     typeof e.upi_id === 'string' && e.upi_id.trim() ? e.upi_id.trim().slice(0, 100) : null;
 
   const teamSizeMin = e.team_size_min === undefined ? 1 : Number(e.team_size_min);
@@ -196,10 +196,11 @@ export async function PUT(request: Request) {
   let finalCoordinators = Array.from(coordinatorSet);
 
   if (isEventCoordinator(admin)) {
-    // Coordinators edit existing events only, and never the link, coordinator list or visibility flags.
+    // Coordinators edit existing events only, and never the link, coordinator list,
+    // visibility flags, or payment details (UPI ID and registration costs).
     const { data: existing, error: fetchError } = await client
       .from('events')
-      .select('id, coordinators, registration_url, is_featured, is_ieee_week')
+      .select('id, coordinators, registration_url, is_featured, is_ieee_week, upi_id, registration_cost, ieee_registration_cost')
       .eq('id', id)
       .maybeSingle();
 
@@ -217,6 +218,10 @@ export async function PUT(request: Request) {
     finalRegistrationUrl = existing.registration_url ?? null;
     isFeatured = Boolean(existing.is_featured);
     isIeeeWeek = Boolean(existing.is_ieee_week);
+    // Preserve payment details — coordinators cannot redirect payments to their own UPI.
+    upiId = typeof existing.upi_id === 'string' ? existing.upi_id : null;
+    registrationCost = typeof existing.registration_cost === 'number' ? existing.registration_cost : 0;
+    ieeeRegistrationCost = typeof existing.ieee_registration_cost === 'number' ? existing.ieee_registration_cost : registrationCost;
   }
 
   const row = {

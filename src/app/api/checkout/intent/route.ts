@@ -1,6 +1,6 @@
 import { jsonError, getAdminServiceClient, requireUser } from '@/lib/server/supabase-admin';
 import { isUuid } from '@/lib/server/input';
-import { SENSORS_COUNCIL_UUID, programOf } from '@/lib/pricing';
+import { programOf } from '@/lib/pricing';
 
 export const runtime = 'nodejs';
 
@@ -18,21 +18,9 @@ export async function POST(request: Request) {
   }
   try {
     const client = getAdminServiceClient();
-    if (chapterIds.includes(SENSORS_COUNCIL_UUID)) {
-      try {
-        await client.from('chapters').upsert({
-          id: SENSORS_COUNCIL_UUID,
-          name: 'IEEE Sensors Council',
-          code: 'SC',
-          slug: 'sc',
-          price: 0,
-          is_active: true,
-          display_order: 6,
-        }, { onConflict: 'id' });
-      } catch (upsertError) {
-        console.error('Failed to upsert SC chapter:', upsertError);
-      }
-    }
+    // Sensors Council (SC) is seeded by migration 20260928063000 at price=0.
+    // It must not be reactivated/repriced by user checkout — removed the old
+    // upsert that let any member force it back to active at ₹0.
     // The program comes from the saved profile, never the client, so a
     // postgraduate cannot check out at undergraduate prices.
     const { data: profile } = await client.from('profiles').select('program, department, year_of_study').eq('id', user.id).maybeSingle();

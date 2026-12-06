@@ -4,10 +4,11 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 export const runtime = 'nodejs';
 
 /**
- * When true, skip DB lookups and accept any plausible IEEE member number.
- * Set to false to re-enable strict validation against the BMSCE member roster.
+ * IEEEXtreme 20.0 registration is closed. While true, member validation
+ * rejects every request instead of accepting plausible-looking numbers.
+ * Set to false only if registration reopens (strict roster checks below).
  */
-const VALIDATION_PAUSED = true;
+const REGISTRATION_CLOSED = true;
 
 export async function POST(request: Request) {
   const user = await requireUser(request);
@@ -22,13 +23,9 @@ export async function POST(request: Request) {
     return jsonError('IEEE Member Number is required.', 400);
   }
 
-  // Validation paused — accept any plausible-format member number without DB checks.
-  if (VALIDATION_PAUSED) {
-    const isPlausible = /^\d{6,12}$/.test(rawId) || rawId === '999';
-    if (!isPlausible) {
-      return Response.json({ valid: false, reason: 'Invalid member ID format. IEEE IDs are 6–12 digit numbers.' });
-    }
-    return Response.json({ valid: true, firstName: 'Member', source: 'validation_paused' });
+  // Registration closed — nothing is validated or accepted.
+  if (REGISTRATION_CLOSED) {
+    return Response.json({ valid: false, reason: 'IEEEXtreme 20.0 registrations are closed.' });
   }
 
   // Allow test membership ID '999' to bypass validation

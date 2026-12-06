@@ -175,14 +175,15 @@ export default function ApplicationsPage() {
     [admin, reload, toast],
   );
 
+  // Every verify confirms first: verification sends receipt emails and
+  // there is no un-verify. Flagged applications additionally list warnings.
   const requestVerify = useCallback(
     (list: Order[]) => {
       const eligible = list.filter((o) => o.status !== 'verified');
       if (!eligible.length) return;
-      if (eligible.some((o) => flags.has(o.id))) setConfirmVerify(eligible);
-      else doVerify(eligible);
+      setConfirmVerify(eligible);
     },
-    [flags, doVerify],
+    [],
   );
 
   const doReject = async () => {
@@ -478,12 +479,12 @@ export default function ApplicationsPage() {
       )}
 
       {confirmVerify && (
-        <Modal title="Verify with warnings?" onClose={() => setConfirmVerify(null)}>
+        <Modal title={confirmVerify.some((o) => flags.has(o.id)) ? 'Verify with warnings?' : 'Verify application?'} onClose={() => setConfirmVerify(null)}>
           <p className="-mt-2 mb-4 text-sm text-ink-soft">
-            {confirmVerify.filter((o) => flags.has(o.id)).length} of {confirmVerify.length} selected application{confirmVerify.length > 1 ? 's' : ''} need a closer look:
+            Verifying marks {confirmVerify.length === 1 ? 'this application' : `these ${confirmVerify.length} applications`} as paid and sends receipt email{confirmVerify.length > 1 ? 's' : ''} to the student{confirmVerify.length > 1 ? 's' : ''}. This can&apos;t be undone from here.
           </p>
           <div className="max-h-64 space-y-3 overflow-y-auto">
-            {confirmVerify.filter((o) => flags.has(o.id)).map((o) => (
+            {confirmVerify.map((o) => (
               <div key={o.id}>
                 <p className="mb-1 text-sm font-semibold text-ink">{o.student_name} · <span className="font-mono text-xs">{o.order_reference}</span></p>
                 <FlagList flags={flags.get(o.id)} />
@@ -492,7 +493,7 @@ export default function ApplicationsPage() {
           </div>
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setConfirmVerify(null)} className="btn btn-ghost">Go back</button>
-            <button type="button" disabled={busy} onClick={() => doVerify(confirmVerify)} className="btn bg-emerald-600 text-white hover:bg-emerald-700">{busy && <Spinner />} Verify anyway</button>
+            <button type="button" disabled={busy} onClick={() => doVerify(confirmVerify)} className="btn bg-emerald-600 text-white hover:bg-emerald-700">{busy && <Spinner />} {confirmVerify.some((o) => flags.has(o.id)) ? 'Verify anyway' : 'Verify'}</button>
           </div>
         </Modal>
       )}

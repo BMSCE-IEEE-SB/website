@@ -65,7 +65,7 @@ export default function ChaptersPage() {
     window.addEventListener('pageshow', onPageShow);
 
     (async () => {
-      const open = await loadDriveStatus().catch(() => true);
+      const open = await loadDriveStatus();
       if (!alive) return;
       if (!open) {
         router.replace('/membership/register');
@@ -307,14 +307,19 @@ export default function ChaptersPage() {
                     )}
                     style={{ '--chapter': color } as React.CSSProperties}
                   >
-                    {/* Whole tile toggles; the "Learn more" link sits above this layer. */}
-                    <button
-                      type="button"
-                      onClick={() => toggle(c.id)}
-                      aria-pressed={on}
-                      aria-label={`${on ? 'Remove' : 'Add'} ${chapterTitle}, ₹${c.price}`}
-                      className="absolute inset-0 z-10 cursor-pointer rounded-[26px]"
-                    />
+                    {/* Whole tile toggles; the "Learn more" link sits above this layer.
+                        Free chapters are always included, so their tile is not a button. */}
+                    {c.price === 0 ? (
+                      <div className="absolute inset-0 z-10 rounded-[26px]" role="img" aria-label={`${chapterTitle} — included with base membership`} />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggle(c.id)}
+                        aria-pressed={on}
+                        aria-label={`${on ? 'Remove' : 'Add'} ${chapterTitle}, ₹${c.price}`}
+                        className="absolute inset-0 z-10 cursor-pointer rounded-[26px]"
+                      />
+                    )}
                     <div className="relative h-28 overflow-hidden bg-white">
                       {info && <img src={info.logo || info.image} alt="" loading="lazy" className="h-full w-full object-contain p-6 transition-transform duration-700 group-hover:scale-110" />}
                       <div className="absolute inset-0 transition-opacity duration-300 pointer-events-none" style={{ background: `linear-gradient(to top, ${color} 5%, ${color}99 60%, ${color}40)`, opacity: on ? 1 : 0.85 }} />
@@ -343,7 +348,7 @@ export default function ChaptersPage() {
                       )}
 
                       <div className="mt-4 flex items-center justify-between">
-                        <span className="font-display text-lg font-bold" style={{ color: on ? color : undefined }}>{c.price === 0 ? 'Included' : `+ ₹${c.price}`}</span>
+                        <span className="font-display text-lg font-bold" style={{ color: on ? color : undefined }}>{c.price === 0 ? 'Included with base membership' : `+ ₹${c.price}`}</span>
                         {info && (
                           <Link href={`/chapters/${info.slug}`} target="_blank" className="relative z-20 text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">
                             Learn more
@@ -401,7 +406,7 @@ export default function ChaptersPage() {
                       ) : (
                         <>
                           ₹{c.price}
-                          <button type="button" onClick={() => toggle(c.id)} className="rounded-full p-0.5 text-muted hover:bg-paper hover:text-ink" aria-label={`Remove ${c.code}`}>
+                          <button type="button" onClick={() => toggle(c.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-0.5 text-muted hover:bg-paper hover:text-ink" aria-label={`Remove ${c.code}`}>
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </>

@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { Activity, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { AdminProvider, useAdmin } from '@/components/admin/AdminContext';
 import { clearAdminSession } from '@/lib/auth';
 import { isDemoMode } from '@/lib/supabase';
@@ -17,6 +17,7 @@ const nav = [
   { href: '/admin/events', label: 'Events', icon: Calendar },
   { href: '/admin/xtreme', label: 'IEEEXtreme 20.0', icon: Trophy },
   { href: '/admin/members', label: 'Members', icon: Users },
+  { href: '/admin/corrections', label: 'Corrections', icon: PenLine, badge: 'corrections' as const },
   { href: '/admin/announcement', label: 'Announcement', icon: Megaphone },
   { href: '/admin/team', label: 'Team access', icon: ShieldCheck },
   { href: '/admin/settings', label: 'Fees & settings', icon: Settings },
@@ -26,12 +27,13 @@ const nav = [
 function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { admin, orders } = useAdmin();
+  const { admin, orders, pendingCorrections } = useAdmin();
   const visibleNav =
     admin.role?.toLowerCase() === 'event-coordinator'
       ? nav.filter((n) => n.href === '/admin/events')
       : nav;
   const pending = orders.filter((o) => o.status === 'pending').length;
+  const badgeCount = (badge?: 'pending' | 'corrections') => (badge === 'corrections' ? pendingCorrections : badge === 'pending' ? pending : 0);
   const isActive = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname?.startsWith(href));
 
   const signOut = async () => {
@@ -66,7 +68,7 @@ function Sidebar() {
                   {active && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-xl bg-white shadow-sm" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
                   <n.icon className={cn('relative h-4 w-4', active && 'text-brand-orange')} />
                   <span className="relative flex-1">{n.label}</span>
-                  {n.badge && pending > 0 && <span className="relative rounded-full bg-brand-orange px-2 py-0.5 text-[11px] font-bold text-white">{pending}</span>}
+                  {n.badge && badgeCount(n.badge) > 0 && <span className="relative rounded-full bg-brand-orange px-2 py-0.5 text-[11px] font-bold text-white">{badgeCount(n.badge)}</span>}
                 </Link>
               );
             })}
@@ -87,7 +89,7 @@ function Sidebar() {
         {visibleNav.map((n) => (
           <Link key={n.href} href={n.href} className={cn('flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium', isActive(n.href) ? 'bg-ink text-white' : 'bg-white text-ink-soft')}>
             <n.icon className="h-4 w-4" /> {n.label}
-            {n.badge && pending > 0 && <span className="rounded-full bg-brand-orange px-1.5 text-[11px] font-bold text-white">{pending}</span>}
+            {n.badge && badgeCount(n.badge) > 0 && <span className="rounded-full bg-brand-orange px-1.5 text-[11px] font-bold text-white">{badgeCount(n.badge)}</span>}
           </Link>
         ))}
         <button type="button" onClick={signOut} className="flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-red-600">

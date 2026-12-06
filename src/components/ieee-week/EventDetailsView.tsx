@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_REGISTRATION_EVENTS } from "./noRegistration";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -685,6 +686,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
 
               {/* Primary CTA */}
               <div style={{ marginTop: "26px", display: "flex", flexWrap: "wrap", gap: "12px" }}>
+                {!NO_REGISTRATION_EVENTS.has(event.id) && (
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
@@ -711,6 +713,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                   <Ticket size={15} />
                   {status === "open" ? "Register Now" : status === "full" ? "Fully Booked" : "Registration Closed"}
                 </button>
+                )}
               </div>
             </div>
           </div>

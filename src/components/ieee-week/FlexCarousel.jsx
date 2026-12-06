@@ -480,14 +480,11 @@ const FlexCarousel = ({
         image: [1, 1],
         dispose: () => {}
       };
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.decoding = 'async';
-      image.onload = () => {
-        if (!alive || !slots.includes(slot)) return;
-        texture.image = image;
+      const upload = (source, w, h, flipY) => {
+        texture.flipY = flipY;
+        texture.image = source;
         texture.update();
-        slot.image = [image.naturalWidth || 1, image.naturalHeight || 1];
+        slot.image = [w || 1, h || 1];
         slot.aspect = slot.image[0] / slot.image[1];
         try {
           const probe = document.createElement('canvas');
@@ -495,7 +492,7 @@ const FlexCarousel = ({
           probe.height = 8;
           const ctx = probe.getContext('2d', { willReadFrequently: true });
           if (ctx) {
-            ctx.drawImage(image, 0, 0, 8, 8);
+            ctx.drawImage(source, 0, 0, 8, 8);
             const data = ctx.getImageData(0, 0, 8, 8).data;
             const avg = [0, 0, 0];
             for (let i = 0; i < data.length; i += 4) {
@@ -512,16 +509,55 @@ const FlexCarousel = ({
         dirty = true;
         start();
       };
-      image.onerror = () => {
-        if (!alive) return;
-        slot.failed = true;
-        dirty = true;
-        start();
+      let image = null;
+      const loadImage = () => {
+        image = new Image();
+        image.crossOrigin = 'anonymous';
+        image.decoding = 'async';
+        image.onload = () => {
+          if (!alive || !slots.includes(slot)) return;
+          upload(image, image.naturalWidth, image.naturalHeight, true);
+        };
+        image.onerror = () => {
+          if (!alive) return;
+          slot.failed = true;
+          dirty = true;
+          start();
+        };
+        image.src = item.src;
       };
-      image.src = item.src;
+      // Uploading an <img> to WebGL decodes it on the main thread (50-120ms a poster, so the intro stuttered while
+      // posters arrived). createImageBitmap decodes the fetched file in the background. WebGL ignores the unpack
+      // flip for an ImageBitmap in some browsers and not in others, so the bitmap is flipped and the unpack flip is off.
+      let cancelled = false;
+      if (typeof createImageBitmap === 'function') {
+        fetch(item.src)
+          .then(res => {
+            if (!res.ok) throw new Error(String(res.status));
+            return res.blob();
+          })
+          .then(blob => createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
+          .then(bitmap => {
+            if (cancelled || !alive || !slots.includes(slot)) {
+              bitmap.close();
+              return;
+            }
+            upload(bitmap, bitmap.width, bitmap.height, false);
+            // The texture holds the pixels now
+            bitmap.close();
+          })
+          .catch(() => {
+            if (!cancelled && alive) loadImage();
+          });
+      } else {
+        loadImage();
+      }
       slot.dispose = () => {
-        image.onload = null;
-        image.onerror = null;
+        cancelled = true;
+        if (image) {
+          image.onload = null;
+          image.onerror = null;
+        }
         gl.deleteTexture(texture.texture);
       };
       return slot;

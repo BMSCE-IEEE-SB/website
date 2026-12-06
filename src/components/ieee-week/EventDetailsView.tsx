@@ -337,8 +337,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                   alt={event.title}
                   style={{
                     width: "100%",
-                    aspectRatio: "4 / 5",
-                    objectFit: "cover",
+                    height: "auto",
                     display: "block",
                   }}
                 />

@@ -280,6 +280,7 @@ export default function RegistrationDrawer({
   const [posterBad, setPosterBad] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const backdropPointerDownRef = useRef(false);
   const uid = useId();
   const drawerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -301,6 +302,10 @@ export default function RegistrationDrawer({
       onCloseRef.current();
     }, DUR.base);
   }, []);
+  useEffect(() => {
+    backdropPointerDownRef.current = false;
+  }, [isDrawerOpen]);
+
   useEffect(
     () => () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -727,7 +732,17 @@ export default function RegistrationDrawer({
       {/* Backdrop */}
       <div
         className="rd-backdrop"
-        onClick={requestClose}
+        onPointerDown={() => {
+          backdropPointerDownRef.current = true;
+        }}
+        onPointerCancel={() => {
+          backdropPointerDownRef.current = false;
+        }}
+        onClick={() => {
+          if (!backdropPointerDownRef.current) return;
+          backdropPointerDownRef.current = false;
+          requestClose();
+        }}
         style={{
           position: "fixed",
           inset: 0,

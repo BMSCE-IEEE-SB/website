@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Copy, Smartphone } from 'lucide-react';
-import { loadPricing, loadPayee, type Pricing, type Payee, FALLBACK_PAYEE } from '@/lib/pricing';
+import { loadPricing, loadPayee, programBaseFee, programChapterPrice, PROGRAM_LABELS, type Pricing, type Payee, type Program, FALLBACK_PAYEE } from '@/lib/pricing';
 import { PageLoader } from '@/components/ui/form';
+import { cn } from '@/lib/utils';
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -27,10 +28,11 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-export default function PaymentPage() {
+export default function DeskQrPage() {
   const [pricing, setPricing] = useState<Pricing | null>(null);
   const [payee, setPayee] = useState<Payee>(FALLBACK_PAYEE);
   const [selectedChapters, setSelectedChapters] = useState<Set<string>>(new Set());
+  const [program, setProgram] = useState<Program>('UG');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -57,11 +59,12 @@ export default function PaymentPage() {
   if (isLoading) return <PageLoader />;
   if (!pricing) return <div className="p-8 text-center text-red-500">Failed to load pricing configuration.</div>;
 
+  const baseFee = programBaseFee(pricing, program);
   const chaptersTotal = pricing.chapters
     .filter((c) => selectedChapters.has(c.id))
-    .reduce((sum, c) => sum + c.price, 0);
+    .reduce((sum, c) => sum + programChapterPrice(c, program), 0);
 
-  const total = pricing.baseFee + chaptersTotal;
+  const total = baseFee + chaptersTotal;
   const upiLink = `upi://pay?pa=${encodeURIComponent(payee.vpa)}&pn=${encodeURIComponent(payee.name)}&am=${total.toFixed(2)}&cu=INR&tn=REGISTRATION`;
 
   const toggleChapter = (id: string) => {
@@ -75,19 +78,35 @@ export default function PaymentPage() {
     <div className="min-h-screen bg-sand pb-20 pt-24 sm:pt-32">
       <div className="container-page max-w-3xl">
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-ink">Dynamic QR Generator</h1>
-          <p className="mt-2 text-muted">Select chapters to adjust the total payment amount.</p>
+          <h1 className="text-3xl font-bold text-ink">Payment QR — Registration Desk</h1>
+          <p className="mt-2 text-muted">Select chapters to adjust the total payment amount, then scan the QR to pay.</p>
         </div>
 
         <div className="grid gap-8 md:grid-cols-2">
           {/* Left Column: Selection */}
           <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-line">
-            <h2 className="mb-4 text-lg font-semibold text-ink">Fee Breakdown</h2>
-            
-            <div className="mb-6 rounded-xl bg-sky-50 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-ink">Fee Breakdown</h2>
+              <div className="inline-flex rounded-full bg-paper p-1 ring-1 ring-line" role="radiogroup" aria-label="Program">
+                {(['UG', 'PG'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={program === p}
+                    onClick={() => setProgram(p)}
+                    className={cn('rounded-full px-3 py-1 text-xs font-semibold transition-colors', program === p ? 'bg-white text-brand-navy shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink')}
+                  >
+                    {PROGRAM_LABELS[p]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-6 mt-4 rounded-xl bg-sky-50 p-4">
               <div className="flex justify-between font-medium text-brand-navy">
-                <span>Base Membership Fee</span>
-                <span>₹{pricing.baseFee}</span>
+                <span>Base Membership Fee ({PROGRAM_LABELS[program]})</span>
+                <span>₹{baseFee}</span>
               </div>
               <p className="mt-1 text-xs text-sky-800">Included by default</p>
             </div>
@@ -109,7 +128,7 @@ export default function PaymentPage() {
                     <span className="text-sm font-medium text-ink">{chapter.name}</span>
                   </div>
                   <span className="text-sm font-semibold text-muted">
-                    {chapter.price > 0 ? `₹${chapter.price}` : 'Free'}
+                    {programChapterPrice(chapter, program) > 0 ? `₹${programChapterPrice(chapter, program)}` : 'Free'}
                   </span>
                 </label>
               ))}

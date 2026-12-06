@@ -1279,11 +1279,12 @@ window.__v6Env = (function () {
 
         if (autoCruiseActive && !modalOpen) {
           if (targetProgress < 0.999) {
+            // Same pacing as the standalone cinematic page, slow enough to see the bushes rise and the scroll unfurl
             const rate =
-              targetProgress < 0.18 ? 0.18 :
-                targetProgress < 0.34 ? 0.28 :
-                  targetProgress < 0.58 ? 0.22 :
-                    targetProgress < 0.88 ? 0.26 : 0.22;
+              targetProgress < 0.18 ? 0.068 :
+                targetProgress < 0.34 ? 0.128 :
+                  targetProgress < 0.58 ? 0.082 :
+                    targetProgress < 0.88 ? 0.13 : 0.095;
             targetProgress = clamp(targetProgress + rate * Math.min(elapsed, 0.15), 0, 1);
           } else {
             autoCruiseActive = false;
@@ -2855,6 +2856,8 @@ window.__v6Env = (function () {
         let tapStart = null;
         window.addEventListener('pointerdown', (e) => {
           updatePointer(e.clientX, e.clientY);
+          // Touching or clicking the scene hands it to you: the intro's auto-play stops (a swipe alone was needed before)
+          if (introFinished && autoCruiseActive) { autoCruiseActive = false; updateCruiseUI(); }
           if (e.pointerType === 'mouse') burstAt(e);
           else tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
         }, { passive: true });
@@ -3072,21 +3075,26 @@ window.__v6Env = (function () {
         };
         window.__openRegisterModal = openReg;
 
-        document.getElementById('hud-register-btn').addEventListener('click', () => openReg());
-        document.getElementById('finale-register-btn').addEventListener('click', () => openReg());
+        // Register / Schedule go to the real schedule on the main page, where every event has its Register button
+        // (the static drawers in the markup hold placeholder content and no working form).
+        const goToSchedule = () => {
+          if (typeof window.__triggerV3HeroTransition === 'function') window.__triggerV3HeroTransition(true, 'ieee-schedule');
+        };
+
+        document.getElementById('hud-register-btn').addEventListener('click', goToSchedule);
+        document.getElementById('finale-register-btn').addEventListener('click', goToSchedule);
         document.getElementById('close-reg-modal').addEventListener('click', closeReg);
         if (regBackdrop) regBackdrop.addEventListener('click', closeReg);
 
         // Schedule Drawer
         const schedDrawer = document.getElementById('schedule-drawer');
-        const openSched = () => { modalOpen = true; setModalLock(true); schedDrawer.classList.remove('hidden'); schedDrawer.classList.add('flex'); };
         const closeSched = () => { modalOpen = false; setModalLock(false); schedDrawer.classList.add('hidden'); schedDrawer.classList.remove('flex'); };
 
-        document.getElementById('hud-schedule-btn').addEventListener('click', openSched);
-        document.getElementById('finale-schedule-btn').addEventListener('click', openSched);
+        document.getElementById('hud-schedule-btn').addEventListener('click', goToSchedule);
+        document.getElementById('finale-schedule-btn').addEventListener('click', goToSchedule);
         document.getElementById('close-schedule-drawer').addEventListener('click', closeSched);
         schedDrawer.addEventListener('click', (e) => { if (e.target === schedDrawer) closeSched(); });
-        document.getElementById('drawer-to-register-btn').addEventListener('click', () => { closeSched(); openReg(); });
+        document.getElementById('drawer-to-register-btn').addEventListener('click', () => { closeSched(); goToSchedule(); });
 
         document.addEventListener('keydown', (e) => {
           if (e.key !== 'Escape') return;
@@ -3259,7 +3267,8 @@ window.__v6Env = (function () {
     wordmarkAlphaAnim = requestAnimationFrame(tick);
   }
 
-  window.__triggerV3HeroTransition = function (instant) {
+  // `sectionId` (instant only): land on that section of the main page instead of the hero.
+  window.__triggerV3HeroTransition = function (instant, sectionId) {
     if (window.__v3TransitionStarted) return;
     window.__v3TransitionStarted = true;
     if (window.__v6Env) window.__v6Env.markIntroSeen();
@@ -3292,7 +3301,8 @@ window.__v6Env = (function () {
       wordmarkAlpha = 1.0;
       try {
         const h = window.location.hash;
-        const el = h && h.length > 1 ? document.getElementById(decodeURIComponent(h.slice(1))) : null;
+        const id = sectionId || (h && h.length > 1 ? decodeURIComponent(h.slice(1)) : "");
+        const el = id ? document.getElementById(id) : null;
         if (el) el.scrollIntoView({ behavior: "auto", block: "start" });
       } catch (err) { /* ignore */ }
       return;
@@ -3434,7 +3444,9 @@ window.__v6Env = (function () {
     else if (!atTopSince) atTopSince = performance.now();
   }, { passive: true });
   window.addEventListener("wheel", (e) => {
-    if (!document.body.classList.contains("v3-active") || window.scrollY > 2 || document.body.classList.contains("modal-open")) { topPush = 0; return; }
+    // Not while the registration drawer is open (scrolling up inside it must not swap the page underneath)
+    const drawerOpen = document.documentElement.classList.contains("iw-drawer-open");
+    if (!document.body.classList.contains("v3-active") || window.scrollY > 2 || document.body.classList.contains("modal-open") || drawerOpen) { topPush = 0; return; }
     if (e.deltaY >= 0) { topPush = 0; return; }
     if (!atTopSince) atTopSince = performance.now();
     if (performance.now() - atTopSince < 700) return;

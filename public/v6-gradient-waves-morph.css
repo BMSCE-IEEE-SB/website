@@ -8,10 +8,13 @@
       --gold-deep: #d49b27;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+    /* In the base layer so Tailwind's utilities (layered) still win, as they do in the standalone page. */
+    @layer base {
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
     }
 
     html,

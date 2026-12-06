@@ -13,7 +13,6 @@ import {
   MapPin,
   Plus,
   Search,
-  ShieldAlert,
   Sparkles,
   Trash2,
   Users,
@@ -188,7 +187,6 @@ export default function AdminEventsPage() {
   const { admin, toast } = useAdmin();
   const role = (admin.role ?? 'admin').toLowerCase();
   const isCoordinator = role === 'event-coordinator';
-  const isSac = role === 'sac';
 
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -438,7 +436,7 @@ export default function AdminEventsPage() {
           </p>
         </div>
 
-        {!isSac && !isCoordinator && (
+        {!isCoordinator && (
           <button
             type="button"
             onClick={() => setEditing(emptyForm())}
@@ -449,15 +447,6 @@ export default function AdminEventsPage() {
           </button>
         )}
       </div>
-
-      {isSac && (
-        <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <p>
-            <strong>SAC Role Notice:</strong> You can view events and registrations, but creating or modifying events is restricted to executive committee members and event coordinators.
-          </p>
-        </div>
-      )}
 
       {/* Search & Filters */}
       <div className="panel mt-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
@@ -608,7 +597,7 @@ export default function AdminEventsPage() {
                     View Registrations
                   </button>
 
-                  {!isSac && (
+                  {(
                     <>
                       <button
                         type="button"

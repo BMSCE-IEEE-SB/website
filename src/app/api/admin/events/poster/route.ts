@@ -9,7 +9,6 @@ const ID_RE = /^[a-z0-9-]+$/i;
 export async function POST(request: Request) {
   const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  if ((admin.role ?? '').toLowerCase() === 'sac') return jsonError('SAC role cannot modify events.', 403);
 
   const form = await request.formData().catch(() => null);
   const file = form?.get('file');

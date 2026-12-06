@@ -56,9 +56,6 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  if ((admin.role ?? '').toLowerCase() === 'sac') {
-    return jsonError('SAC role cannot modify events.', 403);
-  }
 
   const e = await request.json().catch(() => null);
   if (!e || typeof e !== 'object') return jsonError('Invalid event payload.');
@@ -230,9 +227,6 @@ export async function PUT(request: Request) {
 export async function DELETE(request: Request) {
   const admin = await requireAdmin(request, { allowCoordinator: true });
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
-  if ((admin.role ?? '').toLowerCase() === 'sac') {
-    return jsonError('SAC role cannot modify events.', 403);
-  }
 
   if (isEventCoordinator(admin)) return jsonError('Event coordinators cannot delete events.', 403);
 

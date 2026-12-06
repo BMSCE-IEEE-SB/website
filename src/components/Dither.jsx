@@ -375,7 +375,12 @@ const Dither = ({
       const key = String(value);
       if (cache.has(key)) return cache.get(key);
       let rgb = [0, 0, 0];
-      if (probe) {
+      // Hex colours are read directly: the first canvas read-back cost ~20ms while the page was loading
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(key.trim());
+      if (hex) {
+        const h = hex[1].length === 3 ? hex[1].replace(/./g, c => c + c) : hex[1];
+        rgb = [0, 2, 4].map(i => toLinear(parseInt(h.slice(i, i + 2), 16) / 255));
+      } else if (probe) {
         probe.clearRect(0, 0, 1, 1);
         probe.fillStyle = '#000000';
         probe.fillStyle = key;

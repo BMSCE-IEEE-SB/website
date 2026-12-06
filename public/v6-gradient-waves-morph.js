@@ -596,11 +596,13 @@ window.__v6Env = (function () {
         });
       }
 
-      // ---------- SCENE 3: 3-LAYER EMERALD BUSHES & GOLDEN CLOUDS (LIGHTWEIGHT ONE-SHOT TRANSITION) ----------
+      // ---------- SCENE 3: GPU-ACCELERATED 5-LAYER EMERALD BUSHES & GOLDEN CLOUDS ----------
       const WAVE_CONFIGS = [
-        { fill: '#073b27', stroke: '#d49b27', cloudFill: '#d49b27', yBase: 165, mobCount: 4, deskCount: 6, mobClouds: 2, deskClouds: 3 },
-        { fill: '#0b5d3b', stroke: '#f4c44e', cloudFill: '#f4c44e', yBase: 235, mobCount: 4, deskCount: 6, mobClouds: 2, deskClouds: 3 },
-        { fill: '#073b27', stroke: '#ffe28a', cloudFill: '#ffe28a', yBase: 315, mobCount: 4, deskCount: 6, mobClouds: 2, deskClouds: 3 }
+        { fill: '#073b27', stroke: '#d49b27', cloudFill: '#d49b27', yBase: 140, mobCount: 5, deskCount: 10, mobClouds: 3, deskClouds: 6 },
+        { fill: '#0b5d3b', stroke: '#f4c44e', cloudFill: '#f4c44e', yBase: 185, mobCount: 4, deskCount: 9, mobClouds: 3, deskClouds: 6 },
+        { fill: '#0e6b45', stroke: '#ffe28a', cloudFill: '#ffe28a', yBase: 230, mobCount: 5, deskCount: 11, mobClouds: 3, deskClouds: 6 },
+        { fill: '#094e32', stroke: '#f4c44e', cloudFill: '#f4c44e', yBase: 280, mobCount: 4, deskCount: 8, mobClouds: 3, deskClouds: 6 },
+        { fill: '#073b27', stroke: '#ffe28a', cloudFill: '#ffe28a', yBase: 335, mobCount: 5, deskCount: 10, mobClouds: 3, deskClouds: 6 }
       ];
       const BUSH_SPRITE_SIZE = 220;
       const BUSH_SPRITE_HALF = BUSH_SPRITE_SIZE * 0.5;
@@ -615,17 +617,21 @@ window.__v6Env = (function () {
       let waveDpr = 1;
       let waveClouds = [];
       let waveBushes = [];
-      let waveBushesByLayer = [[], [], []];
-      let waveCloudsByLayer = [[], [], []];
+      let waveBushesByLayer = [[], [], [], [], []];
+      let waveCloudsByLayer = [[], [], [], [], []];
       let bushSprites = [];
+      let bushGlowSprites = [];
       let cloudSprites = [];
+      let cloudGlowSprites = [];
       let waveViewBoxW = 1440;
       let waveIsMobile = window.innerWidth < 768;
       let scrollMaxW = 640;
       const waveLayerMeta = [
-        { currentY: 84, swayX: 0 },
+        { currentY: 82, swayX: 0 },
+        { currentY: 85, swayX: 0 },
         { currentY: 88, swayX: 0 },
-        { currentY: 92, swayX: 0 }
+        { currentY: 91, swayX: 0 },
+        { currentY: 94, swayX: 0 }
       ];
 
       const topCloudStates = {
@@ -668,7 +674,7 @@ window.__v6Env = (function () {
       }
 
       function buildWaveSprites() {
-        const sDpr = 1;
+        const sDpr = Math.min(window.devicePixelRatio || 1, 1.5);
         bushSprites = WAVE_CONFIGS.map((cfg) => createOffscreenSprite(BUSH_SPRITE_SIZE, BUSH_SPRITE_SIZE, sDpr, (ctx) => {
           ctx.translate(BUSH_SPRITE_HALF, BUSH_SPRITE_HALF);
           ctx.beginPath();
@@ -692,6 +698,22 @@ window.__v6Env = (function () {
           ctx.stroke();
         }));
 
+        bushGlowSprites = WAVE_CONFIGS.map((cfg) => createOffscreenSprite(BUSH_SPRITE_SIZE, BUSH_SPRITE_SIZE, sDpr, (ctx) => {
+          ctx.translate(BUSH_SPRITE_HALF, BUSH_SPRITE_HALF);
+          ctx.beginPath();
+          ctx.arc(0, 0, BUSH_SPRITE_R, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 232, 160, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#fff5c8';
+          ctx.lineWidth = 5.4;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, BUSH_SPRITE_R * 0.78, 0, Math.PI * 2);
+          ctx.strokeStyle = cfg.stroke;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }));
+
         cloudSprites = WAVE_CONFIGS.map((cfg) => createOffscreenSprite(CLOUD_SPRITE_W, CLOUD_SPRITE_H, sDpr, (ctx) => {
           ctx.translate(CLOUD_ANCHOR_X, CLOUD_ANCHOR_Y);
           traceWaveCloudPath(ctx);
@@ -711,6 +733,17 @@ window.__v6Env = (function () {
           ctx.lineCap = 'round';
           ctx.stroke();
         }));
+
+        cloudGlowSprites = WAVE_CONFIGS.map(() => createOffscreenSprite(CLOUD_SPRITE_W, CLOUD_SPRITE_H, sDpr, (ctx) => {
+          ctx.translate(CLOUD_ANCHOR_X, CLOUD_ANCHOR_Y);
+          traceWaveCloudPath(ctx);
+          ctx.fillStyle = 'rgba(255, 250, 224, 0.45)';
+          ctx.fill();
+          ctx.strokeStyle = '#fff7d1';
+          ctx.lineWidth = 4.2;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }));
       }
 
       function buildWaveLayers() {
@@ -725,41 +758,55 @@ window.__v6Env = (function () {
 
         waveClouds = [];
         waveBushes = [];
-        waveBushesByLayer = [[], [], []];
-        waveCloudsByLayer = [[], [], []];
+        waveBushesByLayer = [[], [], [], [], []];
+        waveCloudsByLayer = [[], [], [], [], []];
 
         WAVE_CONFIGS.forEach((cfg, layerIdx) => {
           const count = waveIsMobile ? cfg.mobCount : cfg.deskCount;
           const cloudCount = waveIsMobile ? cfg.mobClouds : cfg.deskClouds;
           const step = vbW / count;
 
-          for (let i = -1, idx = 0; i <= count + 1; i++, idx++) {
+          for (let i = -2, idx = 0; i <= count + 2; i++, idx++) {
             const cx = i * step + (layerIdx % 2 === 0 ? 0 : step * 0.45);
             const cy = cfg.yBase + valleyOffset(cx) + Math.sin(i * 1.4 + layerIdx) * 18;
-            const r = step * 0.68;
-            const bushY = cy + r * 0.52;
+            const r = step * 0.62;
+            const bushY = cy + r * 0.55;
             const bush = {
               layerIdx,
               baseCx: cx,
               baseCy: bushY,
               r,
-              phase: idx * 0.73 + layerIdx * 1.15
+              phase: idx * 0.73 + layerIdx * 1.15,
+              dx: 0,
+              dy: 0,
+              vx: 0,
+              vy: 0,
+              rot: 0,
+              sx: 1,
+              sy: 1,
+              glow: 0
             };
             waveBushes.push(bush);
             waveBushesByLayer[layerIdx].push(bush);
           }
 
-          const cloudSpan = (vbW - 180) / Math.max(1, cloudCount - 1);
+          const cloudSpan = (vbW - 140) / Math.max(1, cloudCount - 1);
           for (let c = 0; c < cloudCount; c++) {
-            const cx = 90 + c * cloudSpan + (layerIdx % 2 === 0 ? 14 : -18);
+            const cx = 70 + c * cloudSpan + (layerIdx % 2 === 0 ? 14 : -18);
             const cy = cfg.yBase + valleyOffset(cx) + 32 + (c % 2 === 0 ? -12 : 16);
-            const scale = (waveIsMobile ? 0.72 : 0.88) + layerIdx * 0.06;
+            const scale = (waveIsMobile ? 0.68 : 0.82) + layerIdx * 0.05;
             const cloud = {
               layerIdx,
               baseCx: cx,
               baseCy: cy,
               scale,
-              phase: c * 1.1 + layerIdx * 0.85
+              phase: c * 1.1 + layerIdx * 0.85,
+              dx: 0,
+              dy: 0,
+              vx: 0,
+              vy: 0,
+              rot: 0,
+              glow: 0
             };
             waveClouds.push(cloud);
             waveCloudsByLayer[layerIdx].push(cloud);
@@ -838,31 +885,55 @@ window.__v6Env = (function () {
         updateScrollGeometry();
       }
 
-      let waveDirty = true;
-      function updateInteractiveWaves(time) {
-        if (!waveDirty) return;
-        waveDirty = false;
+      function updateInteractiveWaves(time, dt) {
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
         const t = time * 0.001;
 
-        // Top floating outline clouds — gentle ambient breeze (no mouse reaction)
-        if (DOM.cloudLeftWrap) {
-          const lx = Math.sin(t * 0.85 + 0.4) * 6;
-          const ly = Math.cos(t * 0.7 + 0.4) * 4;
-          const ltr = 'translate3d(' + lx.toFixed(1) + 'px, ' + ly.toFixed(1) + 'px, 0)';
-          if (ltr !== topCloudStates.left.lastTransform) {
-            DOM.cloudLeftWrap.style.transform = ltr;
-            topCloudStates.left.lastTransform = ltr;
+        // Top floating outline clouds — gentle JS breeze + SVG stroke glow (zero CSS filter!)
+        const topSpecs = [
+          { key: 'left', wrap: DOM.cloudLeftWrap, glowEl: DOM.cloudLeftGlow, ax: w * 0.14, ay: h * 0.15, dir: 1 },
+          { key: 'right', wrap: DOM.cloudRightWrap, glowEl: DOM.cloudRightGlow, ax: w * 0.86, ay: h * 0.17, dir: -1 }
+        ];
+        for (let idx = 0; idx < topSpecs.length; idx++) {
+          const spec = topSpecs[idx];
+          if (!spec.wrap) continue;
+          const st = topCloudStates[spec.key];
+          let tx = mouseCurrentX * 18 + Math.sin(t * 0.85 + st.phase) * 6 * spec.dir;
+          let ty = mouseCurrentY * 13 + Math.cos(t * 0.7 + st.phase) * 4.5;
+          let tGlow = 0;
+
+          if (pointerActive) {
+            const dx = spec.ax + st.dx - pointerX;
+            const dy = spec.ay + st.dy - pointerY;
+            const dist = Math.hypot(dx, dy);
+            const radius = waveIsMobile ? 190 : 290;
+            if (dist < radius && dist > 0.1) {
+              const f = Math.pow(1 - dist / radius, 1.35);
+              tx += (dx / dist) * f * 48 + clamp(pointerVX * 0.04, -26, 26) * f;
+              ty += (dy / dist) * f * 32 + clamp(pointerVY * 0.03, -18, 18) * f;
+              tGlow = f;
+            }
           }
-        }
-        if (DOM.cloudRightWrap) {
-          const rx = -Math.sin(t * 0.85 + 2.3) * 6;
-          const ry = Math.cos(t * 0.7 + 2.3) * 4;
-          const rtr = 'translate3d(' + rx.toFixed(1) + 'px, ' + ry.toFixed(1) + 'px, 0)';
-          if (rtr !== topCloudStates.right.lastTransform) {
-            DOM.cloudRightWrap.style.transform = rtr;
-            topCloudStates.right.lastTransform = rtr;
+
+          st.vx += ((tx - st.dx) * 24 - st.vx * 5.2) * dt;
+          st.vy += ((ty - st.dy) * 24 - st.vy * 5.2) * dt;
+          st.dx += st.vx * dt;
+          st.dy += st.vy * dt;
+          st.rot = lerp(st.rot, clamp(st.vx * 0.075, -10, 10), 1 - Math.exp(-8 * dt));
+          st.glow = lerp(st.glow, tGlow, 1 - Math.exp(-8 * dt));
+
+          const tr = 'translate3d(' + st.dx.toFixed(1) + 'px, ' + st.dy.toFixed(1) + 'px, 0) rotate(' + st.rot.toFixed(2) + 'deg)';
+          if (tr !== st.lastTransform) {
+            spec.wrap.style.transform = tr;
+            st.lastTransform = tr;
+          }
+          if (spec.glowEl) {
+            const gOp = st.glow > 0.03 ? (st.glow * 0.55).toFixed(2) : '0';
+            if (gOp !== st.lastGlow) {
+              spec.glowEl.setAttribute('opacity', gOp);
+              st.lastGlow = gOp;
+            }
           }
         }
 
@@ -872,6 +943,11 @@ window.__v6Env = (function () {
         const scaleX = geom.containerW / geom.vbW;
         const scaleY = geom.layerH / 720;
         const halfVb = geom.vbW * 0.5;
+        const bushRadius = waveIsMobile ? 165 : 245;
+        const cloudRadius = waveIsMobile ? 160 : 240;
+        const dampAlpha = 1 - Math.exp(-10 * dt);
+        const cloudDampAlpha = 1 - Math.exp(-9 * dt);
+        const glowAlpha = 1 - Math.exp(-9 * dt);
 
         waveCtx.setTransform(waveDpr, 0, 0, waveDpr, 0, 0);
         waveCtx.clearRect(0, 0, w + 48, h + 48);
@@ -900,43 +976,149 @@ window.__v6Env = (function () {
             waveCtx.fill();
           }
 
-          // Green oval bushes (ambient sway only, no per-item physics or glow)
+          // Interactive green oval bushes
           const bushes = waveBushesByLayer[layerIdx];
           const bSprite = bushSprites[layerIdx];
+          const bGlowSprite = bushGlowSprites[layerIdx];
+          const depthFactor = 0.78 + layerIdx * 0.14;
 
           for (let i = 0; i < bushes.length; i++) {
             const b = bushes[i];
+            const baseScreenX = layerLeftPx + b.baseCx * scaleX;
+            const hitScreenY = layerTopPx + (b.baseCy - b.r * 0.42) * scaleY;
+
             const idleBob = Math.sin(t * 1.15 + b.phase) * 2.2;
-            const drawX = layerLeftPx + b.baseCx * scaleX;
-            const drawY = layerTopPx + (b.baseCy + idleBob) * scaleY;
+            const idleRot = Math.cos(t * 0.9 + b.phase) * 0.65;
+            let tx = 0;
+            let ty = idleBob;
+            let tRot = idleRot;
+            let tSx = 1;
+            let tSy = 1;
+            let tGlow = 0;
+
+            if (pointerActive) {
+              const dx = baseScreenX - pointerX;
+              const dy = hitScreenY - pointerY;
+              const dist = Math.hypot(dx, dy);
+              if (dist < bushRadius && dist > 0.1) {
+                const f = Math.pow(1 - dist / bushRadius, 1.32);
+                tx += (dx / dist) * f * 38 * depthFactor + clamp(pointerVX * 0.032, -22, 22) * f;
+                ty += f * 20 * depthFactor + (dy / dist) * f * 12;
+                tRot += clamp((dx / bushRadius) * f * 14 + clamp(pointerVX * 0.012, -8, 8) * f, -14, 14);
+                tSx = 1 + f * 0.075;
+                tSy = 1 - f * 0.085;
+                tGlow = f;
+              }
+            }
+
+            b.vx += ((tx - b.dx) * 36 - b.vx * 5.2) * dt;
+            b.vy += ((ty - b.dy) * 36 - b.vy * 5.2) * dt;
+            b.dx += b.vx * dt;
+            b.dy += b.vy * dt;
+            b.rot = lerp(b.rot, tRot, dampAlpha);
+            b.sx = lerp(b.sx, tSx, dampAlpha);
+            b.sy = lerp(b.sy, tSy, dampAlpha);
+            b.glow = lerp(b.glow, tGlow, glowAlpha);
+
+            const drawX = layerLeftPx + (b.baseCx + b.dx) * scaleX;
+            const drawY = layerTopPx + (b.baseCy + b.dy) * scaleY;
             const rx = b.r * scaleX;
             const ry = b.r * scaleY;
             if (drawY - ry * 1.15 > h + 20 || drawX + rx < -40 || drawX - rx > w + 40) continue;
 
-            const sxFit = rx / BUSH_SPRITE_R;
-            const syFit = ry / BUSH_SPRITE_R;
-            waveCtx.setTransform(waveDpr * sxFit, 0, 0, waveDpr * syFit, waveDpr * (drawX + 24), waveDpr * (drawY + 24));
+            const sxFit = (rx * b.sx) / BUSH_SPRITE_R;
+            const syFit = (ry * b.sy) / BUSH_SPRITE_R;
+            const cxDraw = drawX + 24;
+            const cyDraw = drawY + 24;
+            if (Math.abs(b.rot) > 0.03) {
+              const rad = b.rot * 0.0174533;
+              const cosR = Math.cos(rad);
+              const sinR = Math.sin(rad);
+              waveCtx.setTransform(
+                waveDpr * cosR * sxFit,
+                waveDpr * sinR * sxFit,
+                -waveDpr * sinR * syFit,
+                waveDpr * cosR * syFit,
+                waveDpr * cxDraw,
+                waveDpr * cyDraw
+              );
+            } else {
+              waveCtx.setTransform(waveDpr * sxFit, 0, 0, waveDpr * syFit, waveDpr * cxDraw, waveDpr * cyDraw);
+            }
             waveCtx.drawImage(bSprite, -BUSH_SPRITE_HALF, -BUSH_SPRITE_HALF, BUSH_SPRITE_SIZE, BUSH_SPRITE_SIZE);
+            if (b.glow > 0.04 && bGlowSprite) {
+              waveCtx.globalAlpha = b.glow * 0.72;
+              waveCtx.drawImage(bGlowSprite, -BUSH_SPRITE_HALF, -BUSH_SPRITE_HALF, BUSH_SPRITE_SIZE, BUSH_SPRITE_SIZE);
+              waveCtx.globalAlpha = 1;
+            }
           }
 
-          // Foreground golden wave clouds (ambient drift only)
+          // Foreground golden wave clouds
           const clouds = waveCloudsByLayer[layerIdx];
           const cSprite = cloudSprites[layerIdx];
+          const cGlowSprite = cloudGlowSprites[layerIdx];
 
           for (let i = 0; i < clouds.length; i++) {
             const c = clouds[i];
-            const tx = Math.sin(t * 0.85 + c.phase) * 3.5;
-            const ty = Math.cos(t * 1.1 + c.phase) * 2.5;
-            const drawX = layerLeftPx + (c.baseCx + tx) * scaleX;
-            const drawY = layerTopPx + (c.baseCy + ty) * scaleY;
+            const baseScreenX = layerLeftPx + c.baseCx * scaleX;
+            const baseScreenY = layerTopPx + c.baseCy * scaleY;
+
+            let tx = Math.sin(t * 0.85 + c.phase) * 3.5;
+            let ty = Math.cos(t * 1.1 + c.phase) * 2.5;
+            let tRot = Math.sin(t * 0.7 + c.phase) * 1.2;
+            let tGlow = 0;
+
+            if (pointerActive) {
+              const dx = baseScreenX - pointerX;
+              const dy = baseScreenY - pointerY;
+              const dist = Math.hypot(dx, dy);
+              if (dist < cloudRadius && dist > 0.1) {
+                const f = Math.pow(1 - dist / cloudRadius, 1.35);
+                tx += (dx / dist) * f * 66 + clamp(pointerVX * 0.045, -30, 30) * f;
+                ty += (dy / dist) * f * 38 - f * 24;
+                tRot += clamp((dx / cloudRadius) * f * 16 + clamp(pointerVX * 0.014, -9, 9) * f, -16, 16);
+                tGlow = f;
+              }
+            }
+
+            c.vx += ((tx - c.dx) * 30 - c.vx * 4.8) * dt;
+            c.vy += ((ty - c.dy) * 30 - c.vy * 4.8) * dt;
+            c.dx += c.vx * dt;
+            c.dy += c.vy * dt;
+            c.rot = lerp(c.rot, tRot, cloudDampAlpha);
+            c.glow = lerp(c.glow, tGlow, glowAlpha);
+
+            const drawX = layerLeftPx + (c.baseCx + c.dx) * scaleX;
+            const drawY = layerTopPx + (c.baseCy + c.dy) * scaleY;
             const cw = 90 * c.scale * scaleX;
             const ch = 48 * c.scale * scaleY;
             if (drawY - ch > h + 20 || drawX + cw < -40 || drawX - cw > w + 40) continue;
 
             const cxFit = c.scale * scaleX;
             const cyFit = c.scale * scaleY;
-            waveCtx.setTransform(waveDpr * cxFit, 0, 0, waveDpr * cyFit, waveDpr * (drawX + 24), waveDpr * (drawY + 24));
+            const ccxDraw = drawX + 24;
+            const ccyDraw = drawY + 24;
+            if (Math.abs(c.rot) > 0.03) {
+              const rad = c.rot * 0.0174533;
+              const cosR = Math.cos(rad);
+              const sinR = Math.sin(rad);
+              waveCtx.setTransform(
+                waveDpr * cosR * cxFit,
+                waveDpr * sinR * cxFit,
+                -waveDpr * sinR * cyFit,
+                waveDpr * cosR * cyFit,
+                waveDpr * ccxDraw,
+                waveDpr * ccyDraw
+              );
+            } else {
+              waveCtx.setTransform(waveDpr * cxFit, 0, 0, waveDpr * cyFit, waveDpr * ccxDraw, waveDpr * ccyDraw);
+            }
             waveCtx.drawImage(cSprite, -CLOUD_ANCHOR_X, -CLOUD_ANCHOR_Y, CLOUD_SPRITE_W, CLOUD_SPRITE_H);
+            if (c.glow > 0.04 && cGlowSprite) {
+              waveCtx.globalAlpha = c.glow * 0.7;
+              waveCtx.drawImage(cGlowSprite, -CLOUD_ANCHOR_X, -CLOUD_ANCHOR_Y, CLOUD_SPRITE_W, CLOUD_SPRITE_H);
+              waveCtx.globalAlpha = 1;
+            }
           }
           waveCtx.setTransform(waveDpr, 0, 0, waveDpr, 0, 0);
         }
@@ -974,7 +1156,6 @@ window.__v6Env = (function () {
         if (waveCanvas) {
           waveCanvas.width = Math.round((w + 48) * waveDpr);
           waveCanvas.height = Math.round((h + 48) * waveDpr);
-          waveDirty = true;
         }
         const nextIsMobile = w < 768;
         if (nextIsMobile !== waveIsMobile) {
@@ -1119,15 +1300,15 @@ window.__v6Env = (function () {
           }
         }
 
-        // EMERALD WAVE META (rendered smoothly by wave-canvas sprites, no mouse parallax)
+        // EMERALD WAVE META (rendered smoothly by wave-canvas sprites)
         const waveSurge = p <= 0.17
           ? easeInOutCubic(mapRange(p, 0.03, 0.17, 0, 1))
           : 1 - easeInOutCubic(mapRange(p, 0.17, 0.34, 0, 1));
         for (let i = 0; i < WAVE_CONFIGS.length; i++) {
-          const peakY = (waveIsMobile ? -20 : 10) + i * 6.0;
-          const settleY = (waveIsMobile ? 38 : 84) + i * 4.0;
-          waveLayerMeta[i].currentY = lerp(settleY, peakY, waveSurge);
-          waveLayerMeta[i].swayX = Math.sin(p * 10 + i * 1.1) * (8 + i * 3);
+          const peakY = (waveIsMobile ? -22 : 8) + i * 4.5;
+          const settleY = (waveIsMobile ? 36 : 82) + i * 3.0;
+          waveLayerMeta[i].currentY = lerp(settleY, peakY, waveSurge) + mouseCurrentY * (0.45 + i * 0.36);
+          waveLayerMeta[i].swayX = Math.sin(p * 12 + i * 1.1) * (8 + i * 3) + mouseCurrentX * (7 + i * 6.5);
         }
 
         const cloudsOpacityStr = (0.65 + easeOutCubic(mapRange(p, 0.0, 0.16, 0, 1)) * 0.27).toFixed(3);
@@ -1268,7 +1449,7 @@ window.__v6Env = (function () {
           if (!warmedBehindIntro) {
             warmedBehindIntro = true;
             updateScenes(0);
-            updateInteractiveWaves(time);
+            updateInteractiveWaves(time, dt);
             renderSparks(time, dt);
           }
           cinematicRafId = requestAnimationFrame(animate);
@@ -1295,8 +1476,23 @@ window.__v6Env = (function () {
         const progAlpha = 1 - Math.exp(-12.0 * dt);
         currentProgress = lerp(currentProgress, targetProgress, progAlpha);
 
+        // Smoothed cursor and pointer velocity drive the bushes' and clouds' parallax and push-away physics
+        const mouseAlpha = 1 - Math.exp(-6.0 * dt);
+        mouseCurrentX = lerp(mouseCurrentX, mouseTargetX, mouseAlpha);
+        mouseCurrentY = lerp(mouseCurrentY, mouseTargetY, mouseAlpha);
+        const instVx = (pointerX - pointerPrevX) / Math.max(dt, 0.004);
+        const instVy = (pointerY - pointerPrevY) / Math.max(dt, 0.004);
+        pointerVX = lerp(pointerVX, instVx, 1 - Math.exp(-12 * dt));
+        pointerVY = lerp(pointerVY, instVy, 1 - Math.exp(-12 * dt));
+        pointerPrevX = pointerX;
+        pointerPrevY = pointerY;
+        if (pointerActive && time - pointerLastMove > 2600) {
+          pointerVX *= 0.92;
+          pointerVY *= 0.92;
+        }
+
         updateScenes(clamp(currentProgress, 0, 1));
-        updateInteractiveWaves(time);
+        updateInteractiveWaves(time, dt);
         if (seasonalActive) renderSeasonalScene(time, dt);
         cinematicRafId = requestAnimationFrame(animate);
       }

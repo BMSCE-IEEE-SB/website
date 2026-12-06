@@ -4,12 +4,13 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { Activity, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { AdminProvider, useAdmin } from '@/components/admin/AdminContext';
 import { clearAdminSession } from '@/lib/auth';
 import { isDemoMode } from '@/lib/supabase';
 import { Alert } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
+import { PenLine } from 'lucide-react';
 
 const nav = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
@@ -33,13 +34,14 @@ function Sidebar() {
       ? nav.filter((n) => n.href === '/admin/events')
       : nav;
   const pending = orders.filter((o) => o.status === 'pending').length;
-  const badgeCount = (badge?: 'pending' | 'corrections') => (badge === 'corrections' ? pendingCorrections : badge === 'pending' ? pending : 0);
-  const isActive = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname?.startsWith(href));
+  const isActive = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname === href || pathname?.startsWith(`${href}/`));
 
   const signOut = async () => {
     await clearAdminSession();
     router.push('/admin/login');
   };
+
+  const badgeCount = (badge?: 'pending' | 'corrections') => (badge === 'corrections' ? pendingCorrections : badge === 'pending' ? pending : 0);
 
   return (
     <>

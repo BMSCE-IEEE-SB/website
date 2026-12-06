@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin, Sparkles } from "lucide-react";
 import MagicBento, { type MagicBentoItem } from "@/components/reactbits/MagicBento";
 import Dither from "@/components/Dither";
@@ -10,6 +9,7 @@ import RegistrationDrawer, {
   type PaymentConfig,
   type RegisterableEvent,
 } from "./RegistrationDrawer";
+import { cleanDescription, dateLabel } from "./scheduleUtils";
 import "./ieee-week.css";
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
@@ -37,6 +37,23 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     image: raw.image ? String(raw.image) : raw.poster_url ? String(raw.poster_url) : undefined,
     posterSrc: raw.posterSrc ? String(raw.posterSrc) : undefined,
     tagline: raw.tagline ? String(raw.tagline) : raw.description ? String(raw.description) : undefined,
+    time: raw.time ? String(raw.time) : undefined,
+    category: raw.category ? String(raw.category) : undefined,
+    description: raw.description ? String(raw.description) : undefined,
+    registration_deadline: raw.registration_deadline ? String(raw.registration_deadline) : undefined,
+    capacity: typeof raw.capacity === "number" ? raw.capacity : undefined,
+    seats_left: typeof raw.seats_left === "number" ? raw.seats_left : undefined,
+    registration_status:
+      raw.registration_status === "closed" || raw.registration_status === "full"
+        ? raw.registration_status
+        : undefined,
+    eligibility: raw.eligibility ? String(raw.eligibility) : undefined,
+    prerequisites: raw.prerequisites ? String(raw.prerequisites) : undefined,
+    rules: raw.rules ? String(raw.rules) : undefined,
+    coordinators: Array.isArray(raw.coordinators) ? (raw.coordinators as string[]) : undefined,
+    poc_contacts: Array.isArray(raw.poc_contacts)
+      ? (raw.poc_contacts as NonNullable<RegisterableEvent["poc_contacts"]>)
+      : undefined,
     registration_cost: parseRegistrationCost(raw.registration_cost),
     ieee_registration_cost: parseRegistrationCost(
       raw.ieee_registration_cost ?? raw.registration_cost
@@ -56,7 +73,6 @@ function orderWithHackerTownFirst(list: RegisterableEvent[]): RegisterableEvent[
 }
 
 export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProps) {
-  const router = useRouter();
   const [events, setEvents] = useState<RegisterableEvent[]>(() =>
     initialEvents && initialEvents.length > 0 ? orderWithHackerTownFirst(initialEvents) : []
   );
@@ -89,12 +105,8 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
         const data = await res.json();
         const list = Array.isArray(data) ? data : Array.isArray(data?.events) ? data.events : [];
         if (!cancelled) {
-          const mapped = list
-            .map((item: Record<string, unknown>, idx: number) => mapApiEvent(item, idx))
-            .filter(
-              (ev: RegisterableEvent) =>
-                IS_HACKER_TOWN(ev.title) || Boolean((ev.image || ev.posterSrc || "").trim())
-            );
+          // Every event is listed (and in the drawer's event picker), with or without a poster yet.
+          const mapped = list.map((item: Record<string, unknown>, idx: number) => mapApiEvent(item, idx));
           setEvents(orderWithHackerTownFirst(mapped));
           if (data?.paymentConfig) {
             setPaymentConfig(data.paymentConfig);
@@ -391,8 +403,8 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               </span>
             </div>
 
-            {/* Dedicated Title Artwork Showcase (no text collision) */}
-            {posterUrl && (
+            {/* Dedicated Title Artwork Showcase (no text collision); events without a poster yet show their summary */}
+            {posterUrl ? (
               <div
                 style={{
                   flex: 1,
@@ -426,6 +438,35 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                     display: "block",
                   }}
                 />
+              </div>
+            ) : (
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  padding: "10px 12px",
+                  borderRadius: "14px",
+                  background: "rgba(12, 2, 7, 0.45)",
+                  border: "1px solid rgba(244, 196, 78, 0.14)",
+                  overflow: "hidden",
+                }}
+              >
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: "12.5px",
+                    lineHeight: 1.55,
+                    color: "rgba(247, 240, 220, 0.78)",
+                    display: "-webkit-box",
+                    WebkitLineClamp: columns === 1 ? 5 : 4,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
+                >
+                  {cleanDescription(ev.description || ev.tagline) || "Poster coming soon."}
+                </p>
               </div>
             )}
 
@@ -471,7 +512,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   {ev.date && (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                       <Calendar size={11} color="#f4c44e" />
-                      {ev.date}
+                      {dateLabel(ev.date, true)}
                     </span>
                   )}
                   {ev.venue && (
@@ -729,7 +770,8 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               if (!target) return;
               const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
               if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
-              router.push(`/register-week/${encodeURIComponent(target.id)}`);
+              setSelectedEvent(target);
+              setDrawerOpen(true);
             }}
             style={
               {

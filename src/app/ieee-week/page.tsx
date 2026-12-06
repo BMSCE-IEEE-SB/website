@@ -105,6 +105,7 @@ export default function HomePage() {
     );
     if (bgEl) {
       bgEl.innerHTML = "";
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- DOM nodes from the injected markup only exist after mount
       setBgMountNode(bgEl);
     }
 
@@ -310,6 +311,19 @@ export default function HomePage() {
     };
   }, []);
 
+  // The legacy v6 runtime (public/v6-gradient-waves-morph.js) has no teardown: its animation loops, window
+  // listeners, <body> classes and global stylesheet survive client-side navigation, and it cannot re-run
+  // on a return visit (the page then sticks on the boot screen). So leaving this page by client-side
+  // routing (a <Link> or browser Back/Forward) reloads the destination for a clean document.
+  useEffect(() => {
+    const startPath = window.location.pathname;
+    return () => {
+      window.setTimeout(() => {
+        if (window.location.pathname !== startPath) window.location.reload();
+      }, 50);
+    };
+  }, []);
+
   useEffect(() => {
     const el = document.getElementById("v6-morph-flex-carousel");
     if (!mountNode || !el) return;
@@ -318,6 +332,7 @@ export default function HomePage() {
 
   return (
     <>
+      {/* eslint-disable-next-line @next/next/no-css-tags -- static stylesheet for the injected v6 markup */}
       <link rel="stylesheet" href="/v6-gradient-waves-morph.css" />
       <div dangerouslySetInnerHTML={{ __html: V6_BODY_HTML }} />
       {bgMountNode &&

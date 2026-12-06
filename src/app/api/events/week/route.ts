@@ -10,6 +10,25 @@ const EVENT_COLUMNS =
 // if the site ships before that SQL has been run.
 const POC_COLUMN = 'poc_contacts';
 
+// Added by 20261206020000_event_details_fields.sql. Same fallback rule as POC_COLUMN.
+const DETAIL_COLUMNS = 'registration_deadline, capacity, eligibility, prerequisites, rules';
+
+type RegistrationStatus = 'open' | 'closed' | 'full';
+
+/** Adds registration_status / seats_left so the client never has to count registrations itself. */
+function withRegistrationState<T extends Record<string, unknown>>(
+  event: T,
+  registered: Map<string, number>,
+): T & { registration_status: RegistrationStatus; seats_left: number | null } {
+  const capacity = typeof event.capacity === 'number' && event.capacity > 0 ? event.capacity : null;
+  const seatsLeft = capacity === null ? null : Math.max(0, capacity - (registered.get(String(event.id)) ?? 0));
+  const deadline = event.registration_deadline ? Date.parse(String(event.registration_deadline)) : NaN;
+  let status: RegistrationStatus = 'open';
+  if (Number.isFinite(deadline) && deadline < Date.now()) status = 'closed';
+  else if (seatsLeft === 0) status = 'full';
+  return { ...event, registration_status: status, seats_left: seatsLeft };
+}
+
 const IS_HACKER_TOWN = (title?: string | null) => /hacker\s*town/i.test(String(title ?? ''));
 
 const HACKER_TOWN_EVENT = {
@@ -82,8 +101,8 @@ export async function GET() {
       return { data: res.data as unknown as EventRow[] | null, error: res.error };
     };
 
-    const [withPoc, { data: paymentRow }] = await Promise.all([
-      fetchEvents(`${EVENT_COLUMNS}, ${POC_COLUMN}`),
+    const [first, { data: paymentRow }] = await Promise.all([
+      fetchEvents(`${EVENT_COLUMNS}, ${POC_COLUMN}, ${DETAIL_COLUMNS}`),
       client
         .from('membership_config')
         .select('payee_vpa, payee_name, treasurer_phone')
@@ -91,7 +110,10 @@ export async function GET() {
         .maybeSingle(),
     ]);
 
-    let { data, error } = withPoc;
+    let { data, error } = first;
+    if (error && /registration_deadline|capacity|eligibility|prerequisites|rules/.test(String(error.message ?? ''))) {
+      ({ data, error } = await fetchEvents(`${EVENT_COLUMNS}, ${POC_COLUMN}`));
+    }
     if (error && String(error.message ?? '').includes(POC_COLUMN)) {
       ({ data, error } = await fetchEvents(EVENT_COLUMNS));
     }
@@ -103,7 +125,18 @@ export async function GET() {
 
     const allEvents = data ?? [];
     const ieeeWeekEvents = allEvents.filter((event) => Boolean(event.is_ieee_week));
-    const events = withHackerTownFirst(ieeeWeekEvents.length > 0 ? ieeeWeekEvents : allEvents);
+    const picked = withHackerTownFirst(ieeeWeekEvents.length > 0 ? ieeeWeekEvents : allEvents);
+
+    // Only events with a capacity need a registration count.
+    const registered = new Map<string, number>();
+    if (picked.some((ev) => (ev as { capacity?: unknown }).capacity)) {
+      const { data: regs } = await client.from('event_registrations').select('event_id');
+      for (const r of regs ?? []) {
+        const id = String((r as { event_id: string }).event_id);
+        registered.set(id, (registered.get(id) ?? 0) + 1);
+      }
+    }
+    const events = picked.map((ev) => withRegistrationState(ev as Record<string, unknown>, registered));
 
     const paymentConfig = {
       payee_vpa: paymentRow?.payee_vpa || 'neharamiah2006-1@oksbi',

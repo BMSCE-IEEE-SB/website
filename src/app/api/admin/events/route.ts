@@ -149,6 +149,30 @@ export async function PUT(request: Request) {
     return jsonError('Team size min and max must be between 1 and 10, with max >= min.');
   }
 
+  const text = (v: unknown, max: number): string | null =>
+    v === undefined || v === null ? '' : typeof v === 'string' && v.length <= max ? v.trim() : null;
+  const eligibility = text(e.eligibility, 2000);
+  const prerequisites = text(e.prerequisites, 2000);
+  const rules = text(e.rules, 5000);
+  if (eligibility === null || prerequisites === null || rules === null) {
+    return jsonError('Eligibility, prerequisites or rules are too long.');
+  }
+
+  let registrationDeadline: string | null = null;
+  if (e.registration_deadline !== undefined && e.registration_deadline !== null && e.registration_deadline !== '') {
+    const ms = typeof e.registration_deadline === 'string' ? Date.parse(e.registration_deadline) : NaN;
+    if (!Number.isFinite(ms)) return jsonError('Registration deadline is not a valid date.');
+    registrationDeadline = new Date(ms).toISOString();
+  }
+
+  let capacity: number | null = null;
+  if (e.capacity !== undefined && e.capacity !== null && e.capacity !== '') {
+    capacity = Number(e.capacity);
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100000) {
+      return jsonError('Capacity must be a whole number of 1 or more.');
+    }
+  }
+
   let pocContacts: { name: string; phone: string; role: string }[] | undefined;
   if (e.poc_contacts !== undefined) {
     if (!Array.isArray(e.poc_contacts) || e.poc_contacts.length > 8) return jsonError('Invalid contact people.');
@@ -215,6 +239,11 @@ export async function PUT(request: Request) {
     team_size_max: teamSizeMax,
     is_ieee_week: isIeeeWeek,
     ...(pocContacts ? { poc_contacts: pocContacts } : {}),
+    registration_deadline: registrationDeadline,
+    capacity,
+    eligibility,
+    prerequisites,
+    rules,
   };
 
   const { error } = await client.from('events').upsert(row);

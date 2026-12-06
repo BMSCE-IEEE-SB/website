@@ -516,7 +516,9 @@ const MagicBento = ({
     glow
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useIsomorphicLayoutEffect(() => {
+    settingsRef.current = settings;
+  });
 
   useIsomorphicLayoutEffect(() => {
     const root = rootRef.current;
@@ -922,13 +924,15 @@ const MagicBento = ({
 
     let gate = null;
     if (playIntro && typeof IntersectionObserver !== 'undefined') {
+      // Starts once the grid's top edge is in the top 85% of the viewport. The old threshold (15% of the grid in
+      // view) kept the cards hidden on phones until you scrolled well into it: the one-column grid is several screens tall.
       gate = new IntersectionObserver(
         (entries, observer) => {
           if (!entries.some(entry => entry.isIntersecting)) return;
           observer.disconnect();
           enter();
         },
-        { threshold: 0.15 }
+        { threshold: 0, rootMargin: '0px 0px -15% 0px' }
       );
       gate.observe(root);
     } else {
@@ -1006,9 +1010,11 @@ const MagicBento = ({
   const corner = Math.max(0, radius);
   const span = Math.max(1, cols);
 
-  cellRefs.current.length = items.length;
-  cardRefs.current.length = items.length;
-  starRefs.current.length = items.length;
+  useIsomorphicLayoutEffect(() => {
+    cellRefs.current.length = items.length;
+    cardRefs.current.length = items.length;
+    starRefs.current.length = items.length;
+  }, [items.length]);
 
   return (
     <div
@@ -1055,6 +1061,7 @@ const MagicBento = ({
         };
         const body = (
           <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             {entry.image && <img className="magic-bento__image" src={entry.image} alt="" draggable={false} />}
             {entry.image && <span className="magic-bento__scrim" />}
             {enableSpotlight && <span className="magic-bento__light" />}

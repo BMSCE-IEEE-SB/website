@@ -129,7 +129,9 @@ export default function TearTicket({
     [width, height, stubSize, radius, holes, holeSize, notch, roughness, vertical]
   );
   const cfg = useRef({});
-  cfg.current = { geo, tearAngle, stretch, resistance, height, notch, reduce, onTear, controlled };
+  useLayoutEffect(() => {
+    cfg.current = { geo, tearAngle, stretch, resistance, height, notch, reduce, onTear, controlled };
+  });
   const sim = useRef({
     raf: 0,
     last: 0,
@@ -386,6 +388,7 @@ export default function TearTicket({
       if (s.phase === 'idle' && stubRef.current) stubRef.current.style.visibility = 'hidden';
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- leaving the torn state must re-enable animation
     setInstant(false);
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps

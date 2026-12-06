@@ -733,11 +733,6 @@ export function PaperPlane({
     stop.current = fly(rect, tex, () => setPhase("sent"));
   };
 
-  const reset = () => {
-    setData({ name: data.name, email: data.email, message: "" });
-    setPhase("write");
-  };
-
   const css = `
 @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap');
 .${sc2}{--ac:${accent};font-family:Geist,ui-sans-serif,system-ui,sans-serif;container-type:inline-size}

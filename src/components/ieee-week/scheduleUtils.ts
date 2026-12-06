@@ -123,3 +123,27 @@ export function priceInfo(ev: WeekEvent): PriceInfo {
 
 /** Teaser entries with no date and no venue (e.g. Hacker Town) cannot be registered yet. */
 export const isRegisterable = (ev: WeekEvent) => Boolean(parseDay(ev.date) || ev.venue?.trim());
+
+/** "Thursday, Dec 10" ("Thu, Dec 10" when short), as the schedule shows it; text it cannot read is shown as entered. */
+export function dateLabel(raw?: string | null, short = false): string {
+  const d = parseDay(raw);
+  return d ? `${short ? d.weekday : d.weekdayLong}, ${d.month} ${d.date}` : String(raw ?? "").trim();
+}
+
+/** Registration deadline in India time, e.g. "9 Dec, 6:00 pm"; empty when missing or unreadable. */
+export function deadlineLabel(iso?: string | null): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return "";
+  return new Date(t).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+/** Drops the "(Fee: …)" note some descriptions carry; the fee has its own field (the schedule drops it too). */
+export function cleanDescription(raw?: string | null): string {
+  return String(raw ?? "").replace(/\s*\(Fee:[^)]*\)/gi, "").trim();
+}

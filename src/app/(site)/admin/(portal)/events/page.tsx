@@ -46,6 +46,11 @@ interface AdminEvent {
   team_size_min?: number;
   team_size_max?: number;
   is_ieee_week?: boolean;
+  registration_deadline?: string | null;
+  capacity?: number | null;
+  eligibility?: string | null;
+  prerequisites?: string | null;
+  rules?: string | null;
   poc_contacts?: PocContact[];
 }
 
@@ -100,6 +105,11 @@ interface EventFormState {
   upi_id: string;
   team_size_min: string;
   team_size_max: string;
+  registration_deadline: string;
+  capacity: string;
+  eligibility: string;
+  prerequisites: string;
+  rules: string;
   coordinatorsText: string;
   poc_contacts: PocContact[];
 }
@@ -132,9 +142,23 @@ function emptyForm(coordinatorEmail?: string): EventFormState {
     upi_id: '',
     team_size_min: '1',
     team_size_max: '4',
+    registration_deadline: '',
+    capacity: '',
+    eligibility: '',
+    prerequisites: '',
+    rules: '',
     coordinatorsText: coordinatorEmail ? coordinatorEmail.toLowerCase() : '',
     poc_contacts: [],
   };
+}
+
+/** ISO timestamp -> value for <input type="datetime-local"> in the admin's local time. */
+function toLocalInput(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function formFromEvent(ev: AdminEvent): EventFormState {
@@ -157,6 +181,11 @@ function formFromEvent(ev: AdminEvent): EventFormState {
     upi_id: ev.upi_id ?? '',
     team_size_min: String(ev.team_size_min ?? 1),
     team_size_max: String(ev.team_size_max ?? 4),
+    registration_deadline: toLocalInput(ev.registration_deadline),
+    capacity: ev.capacity ? String(ev.capacity) : '',
+    eligibility: ev.eligibility ?? '',
+    prerequisites: ev.prerequisites ?? '',
+    rules: ev.rules ?? '',
     coordinatorsText: (ev.coordinators ?? []).join(', '),
     poc_contacts: (ev.poc_contacts ?? []).map((p) => ({ name: p.name ?? '', phone: p.phone ?? '', role: p.role ?? '' })),
   };
@@ -284,6 +313,13 @@ export default function AdminEventsPage() {
         upi_id: editing.upi_id.trim() || null,
         team_size_min: Number(editing.team_size_min || 1),
         team_size_max: Number(editing.team_size_max || 4),
+        registration_deadline: editing.registration_deadline
+          ? new Date(editing.registration_deadline).toISOString()
+          : null,
+        capacity: editing.capacity.trim() ? Number(editing.capacity) : null,
+        eligibility: editing.eligibility.trim(),
+        prerequisites: editing.prerequisites.trim(),
+        rules: editing.rules.trim(),
         coordinators,
         poc_contacts: editing.poc_contacts.filter((p) => p.name.trim()),
       };
@@ -807,6 +843,26 @@ export default function AdminEventsPage() {
                 />
               </Field>
 
+              <Field label="Registration Deadline" htmlFor="ev-deadline" optional>
+                <Input
+                  id="ev-deadline"
+                  type="datetime-local"
+                  value={editing.registration_deadline}
+                  onChange={(e) => setEditing({ ...editing, registration_deadline: e.target.value })}
+                />
+              </Field>
+
+              <Field label="Capacity (registrations)" htmlFor="ev-capacity" optional>
+                <Input
+                  id="ev-capacity"
+                  type="number"
+                  min={1}
+                  value={editing.capacity}
+                  onChange={(e) => setEditing({ ...editing, capacity: e.target.value })}
+                  placeholder="Unlimited"
+                />
+              </Field>
+
               {!isCoordinator && (
               <Field label="External Registration URL" htmlFor="ev-reg-url" optional className="sm:col-span-2">
                 <Input
@@ -827,6 +883,36 @@ export default function AdminEventsPage() {
                   onChange={(e) => setEditing({ ...editing, description: e.target.value })}
                   className="input min-h-[100px] py-3"
                   placeholder="Event overview, rules, prerequisites, and prizes..."
+                />
+              </Field>
+
+              <Field label="Eligibility" htmlFor="ev-eligibility" optional className="sm:col-span-2">
+                <textarea
+                  id="ev-eligibility"
+                  rows={2}
+                  value={editing.eligibility}
+                  onChange={(e) => setEditing({ ...editing, eligibility: e.target.value })}
+                  className="input min-h-[64px] py-3"
+                />
+              </Field>
+
+              <Field label="Prerequisites" htmlFor="ev-prereq" optional className="sm:col-span-2">
+                <textarea
+                  id="ev-prereq"
+                  rows={2}
+                  value={editing.prerequisites}
+                  onChange={(e) => setEditing({ ...editing, prerequisites: e.target.value })}
+                  className="input min-h-[64px] py-3"
+                />
+              </Field>
+
+              <Field label="Rules & Guidelines" htmlFor="ev-rules" optional className="sm:col-span-2">
+                <textarea
+                  id="ev-rules"
+                  rows={4}
+                  value={editing.rules}
+                  onChange={(e) => setEditing({ ...editing, rules: e.target.value })}
+                  className="input min-h-[100px] py-3"
                 />
               </Field>
 

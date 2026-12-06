@@ -20,6 +20,7 @@ import RegistrationDrawer, {
   type PaymentConfig,
   type RegisterableEvent,
 } from "./RegistrationDrawer";
+import { cleanDescription, dateLabel, deadlineLabel } from "./scheduleUtils";
 import "./ieee-week.css";
 
 const DitherCanvas = Dither as unknown as React.ComponentType<Record<string, unknown>>;
@@ -121,6 +122,30 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
     event?.coordinators && event.coordinators.length > 0
       ? event.coordinators
       : ["bmsceieee@bmsce.ac.in"];
+  const status = event?.registration_status ?? "open";
+  const seatsLeft = typeof event?.seats_left === "number" ? event.seats_left : null;
+  const registerBy = deadlineLabel(event?.registration_deadline);
+  const notes = [
+    ["Eligibility", (event?.eligibility ?? "").trim()],
+    ["Prerequisites", (event?.prerequisites ?? "").trim()],
+    ["Rules & guidelines", (event?.rules ?? "").trim()],
+  ].filter(([, body]) => body);
+  const cellStyle: React.CSSProperties = {
+    padding: "12px 14px",
+    borderRadius: "14px",
+    border: "1px solid rgba(244, 196, 78, 0.18)",
+    background: "rgba(255, 255, 255, 0.03)",
+  };
+  const cellLabelStyle: React.CSSProperties = {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    fontSize: "11px",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+    color: "#f4c44e",
+    fontWeight: 700,
+  };
 
   return (
     <div className="ieee-week-shell" style={{ overflowX: "hidden" }}>
@@ -313,25 +338,29 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
           </div>
         ) : event ? (
           <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
-              gap: "28px",
-              alignItems: "start",
-            }}
+            style={
+              generatedPoster
+                ? {
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
+                    gap: "28px",
+                    alignItems: "start",
+                  }
+                : { maxWidth: "720px", margin: "0 auto" }
+            }
           >
-            {/* Poster Card */}
-            <div
-              style={{
-                borderRadius: "22px",
-                overflow: "hidden",
-                border: "1px solid rgba(244, 196, 78, 0.3)",
-                background: "rgba(28, 4, 13, 0.8)",
-                boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
-              }}
-            >
-              {generatedPoster ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
+            {/* Poster Card (events without a poster yet get the details panel alone, not an empty frame) */}
+            {generatedPoster && (
+              <div
+                style={{
+                  borderRadius: "22px",
+                  overflow: "hidden",
+                  border: "1px solid rgba(244, 196, 78, 0.3)",
+                  background: "rgba(28, 4, 13, 0.8)",
+                  boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={generatedPoster}
                   alt={event.title}
@@ -342,16 +371,8 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                     display: "block",
                   }}
                 />
-              ) : (
-                <div
-                  style={{
-                    width: "100%",
-                    aspectRatio: "4 / 5",
-                    background: "radial-gradient(circle at 50% 40%, #4a0b21, #1c040d)",
-                  }}
-                />
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Event Details Panel */}
             <div
@@ -429,8 +450,30 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                   whiteSpace: "pre-line",
                 }}
               >
-                {event.description || event.tagline || "Join us for this flagship IEEE Week 2026 event at BMSCE."}
+                {cleanDescription(event.description || event.tagline) || "Join us for this flagship IEEE Week 2026 event at BMSCE."}
               </p>
+
+              {status !== "open" ? (
+                <div
+                  role="status"
+                  style={{
+                    marginTop: "16px",
+                    padding: "10px 14px",
+                    borderRadius: "12px",
+                    border: "1px solid rgba(251, 113, 133, 0.4)",
+                    background: "rgba(251, 113, 133, 0.1)",
+                    color: "#fda4af",
+                    fontSize: "14px",
+                    fontWeight: 700,
+                  }}
+                >
+                  {status === "full" ? "Fully booked: registration is closed" : "Registration closed"}
+                </div>
+              ) : seatsLeft !== null ? (
+                <p role="status" style={{ margin: "16px 0 0", color: "#ffe28a", fontSize: "14px", fontWeight: 700 }}>
+                  {seatsLeft} {seatsLeft === 1 ? "spot" : "spots"} left
+                </p>
+              ) : null}
 
               {/* Key Info Grid */}
               <div
@@ -454,7 +497,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                       <Calendar size={13} /> Date
                     </div>
                     <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 600, color: "#f7f0dc" }}>
-                      {event.date}
+                      {dateLabel(event.date)}
                     </div>
                   </div>
                 )}
@@ -530,7 +573,36 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                     {teamLabel}
                   </div>
                 </div>
+
+                {registerBy && (
+                  <div style={cellStyle}>
+                    <div style={cellLabelStyle}>
+                      <Clock size={13} /> Register By
+                    </div>
+                    <div style={{ marginTop: "4px", fontSize: "14px", fontWeight: 600, color: "#f7f0dc" }}>
+                      {registerBy}
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {notes.map(([label, body]) => (
+                <div key={label} style={{ marginTop: "20px" }}>
+                  <div style={{ ...cellLabelStyle, marginBottom: "6px" }}>{label}</div>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "14.5px",
+                      lineHeight: 1.7,
+                      color: "rgba(247, 240, 220, 0.84)",
+                      whiteSpace: "pre-line",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {body}
+                  </p>
+                </div>
+              ))}
 
               {/* Contact / Point of Contact */}
               <div
@@ -617,6 +689,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
+                  disabled={status !== "open"}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -625,18 +698,19 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
                     padding: "13px 26px",
                     borderRadius: "999px",
                     border: "none",
-                    background: "linear-gradient(90deg, #f4c44e, #ffe28a)",
-                    color: "#1c040d",
+                    background:
+                      status === "open" ? "linear-gradient(90deg, #f4c44e, #ffe28a)" : "rgba(247, 240, 220, 0.1)",
+                    color: status === "open" ? "#1c040d" : "rgba(247, 240, 220, 0.45)",
                     fontSize: "13px",
                     fontWeight: 800,
                     letterSpacing: "0.08em",
                     textTransform: "uppercase",
-                    cursor: "pointer",
-                    boxShadow: "0 12px 28px rgba(244, 196, 78, 0.28)",
+                    cursor: status === "open" ? "pointer" : "not-allowed",
+                    boxShadow: status === "open" ? "0 12px 28px rgba(244, 196, 78, 0.28)" : "none",
                   }}
                 >
                   <Ticket size={15} />
-                  Register Now
+                  {status === "open" ? "Register Now" : status === "full" ? "Fully Booked" : "Registration Closed"}
                 </button>
               </div>
             </div>

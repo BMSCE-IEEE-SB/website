@@ -2,6 +2,7 @@
 
 import { Calendar, Clock, IndianRupee, Mail, MapPin, Phone, Tag, Users } from "lucide-react";
 import type { RegisterableEvent } from "./RegistrationDrawer";
+import { cleanDescription, dateLabel, deadlineLabel } from "./scheduleUtils";
 
 interface InfoEvent {
   title: string;
@@ -62,17 +63,13 @@ const PILL: React.CSSProperties = {
  * anything missing is simply not rendered.
  */
 export default function EventInfoSection({ event, raw }: { event: InfoEvent; raw?: RegisterableEvent }) {
-  const description = (raw?.description ?? "").trim();
+  const description = cleanDescription(raw?.description);
   const category = (raw?.category ?? "").trim();
   const eligibility = (raw?.eligibility ?? "").trim();
   const prerequisites = (raw?.prerequisites ?? "").trim();
   const rules = (raw?.rules ?? "").trim();
   const status = raw?.registration_status ?? "open";
-  const deadline = raw?.registration_deadline ? new Date(raw.registration_deadline) : null;
-  const deadlineLabel =
-    deadline && !Number.isNaN(deadline.getTime())
-      ? deadline.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
-      : "";
+  const registerBy = deadlineLabel(raw?.registration_deadline);
   const seatsLeft = typeof raw?.seats_left === "number" ? raw.seats_left : null;
   const people = (raw?.poc_contacts ?? []).filter((p) => p && String(p.name ?? "").trim());
   const emails = (raw?.coordinators ?? []).filter((c) => String(c ?? "").trim());
@@ -168,7 +165,7 @@ export default function EventInfoSection({ event, raw }: { event: InfoEvent; raw
         {event.date && (
           <div style={CELL}>
             <div style={LABEL}><Calendar size={12} /> Date</div>
-            <div style={VALUE}>{event.date}</div>
+            <div style={VALUE}>{dateLabel(event.date)}</div>
           </div>
         )}
         {event.time && (
@@ -183,10 +180,10 @@ export default function EventInfoSection({ event, raw }: { event: InfoEvent; raw
             <div style={VALUE}>{event.venue}</div>
           </div>
         )}
-        {deadlineLabel && (
+        {registerBy && (
           <div style={{ ...CELL, gridColumn: "1 / -1" }}>
             <div style={LABEL}><Clock size={12} /> Register by</div>
-            <div style={VALUE}>{deadlineLabel}</div>
+            <div style={VALUE}>{registerBy}</div>
           </div>
         )}
         <div style={CELL}>

@@ -924,13 +924,15 @@ const MagicBento = ({
 
     let gate = null;
     if (playIntro && typeof IntersectionObserver !== 'undefined') {
+      // Starts once the grid's top edge is in the top 85% of the viewport. The old threshold (15% of the grid in
+      // view) kept the cards hidden on phones until you scrolled well into it: the one-column grid is several screens tall.
       gate = new IntersectionObserver(
         (entries, observer) => {
           if (!entries.some(entry => entry.isIntersecting)) return;
           observer.disconnect();
           enter();
         },
-        { threshold: 0.15 }
+        { threshold: 0, rootMargin: '0px 0px -15% 0px' }
       );
       gate.observe(root);
     } else {

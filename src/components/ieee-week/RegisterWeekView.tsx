@@ -751,6 +751,36 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
             Select any event below to view entry details, form your team, and claim your official
             IEEE Week 2026 pass.
           </p>
+
+          <div
+            style={{
+              marginTop: "18px",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            <span
+              style={{
+                fontSize: "10.5px",
+                fontWeight: 700,
+                letterSpacing: "0.22em",
+                textTransform: "uppercase",
+                color: "rgba(247, 240, 220, 0.62)",
+              }}
+            >
+              In collaboration with
+            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/sponsors/comminent.png"
+              alt="Comminent"
+              width={900}
+              height={234}
+              style={{ display: "block", height: "30px", width: "auto", maxWidth: "70vw", opacity: 0.95 }}
+            />
+          </div>
         </header>
 
         {loading ? (

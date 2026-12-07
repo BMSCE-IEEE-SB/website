@@ -73,6 +73,7 @@ export async function POST(request: Request) {
   const ieeeMemberId = readText(form, 'ieeeMemberId');
   const teamSizeRaw = readText(form, 'teamSize');
   const teamMembersRaw = readText(form, 'teamMembers');
+  const teamName = readText(form, 'teamName').slice(0, 80);
   const proofEntry = form.get('paymentProof');
 
   if (!eventId) return jsonError('Please select an event.');
@@ -86,6 +87,8 @@ export async function POST(request: Request) {
   if (!Number.isInteger(teamSize) || teamSize < 1) {
     return jsonError('Team size must be a valid whole number.');
   }
+
+  if (teamSize > 1 && teamName.length < 2) return jsonError('Please enter your team name.');
 
   const client = getAdminServiceClient();
   const { data: event, error: eventError } = await client
@@ -183,6 +186,7 @@ export async function POST(request: Request) {
       usn,
       phone,
       team_size: teamSize,
+      team_name: teamSize > 1 ? teamName : null,
       team_members: teamMembers,
       is_ieee_member: teamQualifiesIeee,
       ieee_member_id: resolvedIeeeMemberId,

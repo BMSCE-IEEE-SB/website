@@ -2118,6 +2118,30 @@ body.v3-active.modal-open {
   margin-top: 6px;
 }
 
+.morph-about-sponsor {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.morph-about-sponsor__lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(247, 240, 220, 0.62);
+}
+
+.morph-about-sponsor__logo {
+  display: block;
+  width: auto;
+  height: 30px;
+  max-width: 70vw;
+  opacity: 0.95;
+}
+
 #events-showcase-section {
   position: relative;
   width: 100%;

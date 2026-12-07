@@ -78,6 +78,7 @@ interface EventRegistration {
   usn: string;
   phone: string;
   team_size: number;
+  team_name?: string | null;
   team_members: TeamMemberEntry[];
   amount_paid: number;
   is_ieee_member?: boolean;
@@ -414,7 +415,7 @@ export default function AdminEventsPage() {
             )
             .join(' ')
         : '';
-      return [r.full_name, r.email, r.usn, r.phone, r.registration_reference, memberText].some((v) =>
+      return [r.full_name, r.email, r.usn, r.phone, r.registration_reference, r.team_name, memberText].some((v) =>
         v?.toLowerCase().includes(q),
       );
     });
@@ -434,6 +435,7 @@ export default function AdminEventsPage() {
       'Email',
       'USN',
       'Phone',
+      'Team Name',
       'Team Size',
       'Team Members',
       'Amount Paid',
@@ -445,6 +447,7 @@ export default function AdminEventsPage() {
       csvCell(r.email),
       csvCell(r.usn),
       csvCell(r.phone),
+      csvCell(r.team_name ?? ''),
       csvCell(r.team_size),
       csvCell(formatTeamMembers(r.team_members)),
       csvCell(r.amount_paid),
@@ -1111,7 +1114,7 @@ export default function AdminEventsPage() {
                           {reg.usn} · {reg.email} · {reg.phone}
                         </p>
                         <p className="text-xs text-ink-soft">
-                          Team size: <strong>{reg.team_size}</strong>
+                          {reg.team_name ? <>Team: <strong>{reg.team_name}</strong> · </> : null}Team size: <strong>{reg.team_size}</strong>
                           {membersText && ` · Members: ${membersText}`}
                         </p>
                         <p className="text-[11px] text-muted">

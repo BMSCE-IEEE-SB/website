@@ -306,7 +306,14 @@ export default function CheckoutPage() {
             body: form,
           });
           const uploaded = await upload.json().catch(() => null);
-          if (!upload.ok || !uploaded?.path) throw new Error(uploaded?.error || 'Payment proof could not be uploaded.');
+          if (!upload.ok || !uploaded?.path) {
+            const msg = uploaded?.error || 'Payment proof could not be uploaded.';
+            if (/expired/i.test(msg)) {
+              clearIntentQuote();
+              setQuoteStale(true);
+            }
+            throw new Error(msg);
+          }
           proofPath = uploaded.path;
         }
 
@@ -317,11 +324,14 @@ export default function CheckoutPage() {
         });
         const result = await submit.json().catch(() => null);
         if (!submit.ok) {
-          // The saved quote may be expired or already consumed — drop it and
-          // offer an in-place refresh instead of a dead retry loop.
-          clearIntentQuote();
-          setQuoteStale(true);
-          throw new Error(result?.error || 'Your application could not be submitted.');
+          const msg = result?.error || 'Your application could not be submitted.';
+          // Only flag the quote as stale when the error indicates expiration or
+          // a failed/consumed quote — never on duplicate UTR or bad input.
+          if (/expired|not be submitted/i.test(msg)) {
+            clearIntentQuote();
+            setQuoteStale(true);
+          }
+          throw new Error(msg);
         }
       }
       markPaymentSubmitted();

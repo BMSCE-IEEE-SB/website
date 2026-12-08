@@ -46,7 +46,7 @@ declare
   v_value text;
   v_status text;
 begin
-  if coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), current_setting('role'))
+  if coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', current_setting('role'))
        not in ('service_role', '"service_role"') then
     raise exception 'forbidden';
   end if;
@@ -257,8 +257,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if current_setting('request.jwt.claim.role', true) is distinct from 'service_role' then raise exception 'forbidden'; end if;
-  if p_utr !~ '^\d{12}$' then raise exception 'Invalid UPI reference'; end if;
+  if coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', current_setting('role')) not in ('service_role', '"service_role"') then raise exception 'forbidden'; end if;
+  if p_utr is not null and p_utr !~ '^\d{12}$' then raise exception 'Invalid UPI reference'; end if;
   if p_proof_path !~ ('^' || p_user_id::text || '/[A-Z0-9-]+-R[A-F0-9]{10}\.(png|jpg|webp)$') then raise exception 'Invalid proof path'; end if;
   if exists (
     select 1 from public.orders

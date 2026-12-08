@@ -28,7 +28,7 @@ type EditRequestRow = {
 const DEMO_REQUESTS_KEY = 'bmsce_demo_edit_requests';
 
 export default function CorrectionsPage() {
-  const { toast } = useAdmin();
+  const { reload, toast } = useAdmin();
   const demo = isDemoMode();
   const [requests, setRequests] = useState<EditRequestRow[] | null>(null);
   const [error, setError] = useState('');
@@ -93,7 +93,7 @@ export default function CorrectionsPage() {
       toast('success', action === 'approve' ? 'Correction applied to the member profile.' : 'Request rejected with note.');
       setDeciding(null);
       setNote('');
-      await load();
+      await Promise.all([load(), reload()]);
     } catch (e) {
       toast('error', e instanceof Error ? e.message : 'Something went wrong.');
     } finally {

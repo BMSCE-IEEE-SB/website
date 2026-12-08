@@ -276,11 +276,11 @@ export async function loadSettings(): Promise<Settings> {
       pgBaseFee: pricing.pgBaseFee,
       vpa: payee.vpa,
       payeeName: payee.name,
-      driveYear: new Date().getFullYear(),
+      driveYear: demo?.driveYear ?? pricing.driveYear ?? new Date().getFullYear(),
       isDriveOpen: demo?.isDriveOpen ?? pricing.isDriveOpen ?? false,
       treasurerName: 'Branch Treasurer',
       treasurerRole: 'Treasurer',
-      treasurerPhone: '+91 98765 43210',
+      treasurerPhone: demo?.treasurerPhone ?? payee.phone ?? '+91 98765 43210',
       chapters: pricing.chapters.map((c) => ({ id: c.id, code: c.code, name: c.name, price: c.price, pgPrice: c.pgPrice })),
     };
   }

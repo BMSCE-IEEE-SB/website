@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getAdminUser, type Order } from '@/lib/auth';
-import { computeFlags, fetchOrders, type AdminIdentity, type Flag } from '@/lib/admin';
+import { canModifyMembership, computeFlags, fetchOrders, type AdminIdentity, type Flag } from '@/lib/admin';
 import { adminFetch } from '@/lib/admin-api';
 import { isDemoMode } from '@/lib/supabase';
 import { loadPricing, type Pricing } from '@/lib/pricing';
@@ -49,8 +49,12 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
     } catch (err) {
       setError((err as Error).message);
     }
-    // Pending correction count for the nav badge. Best-effort: SAC gets a
-    // 403 from the API (they can't review corrections) — badge stays 0.
+    // Pending correction count for the nav badge. Skip roles that cannot
+    // review corrections (SAC / event-coordinator) to avoid 403 noise.
+    if (!canModifyMembership({ id: '', email: '', role })) {
+      setPendingCorrections(0);
+      return;
+    }
     try {
       if (isDemoMode()) {
         const raw = localStorage.getItem('bmsce_demo_edit_requests');

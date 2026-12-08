@@ -56,7 +56,11 @@ Click **"Deploy"**. Within ~60 seconds, Vercel will build all 32+ pages and API 
 2. **Database Provisioning**:
    - For a **fresh database**: Execute `supabase/schema.sql`, then apply `supabase/migrations/20260927003133_security_remediation.sql`.
    - For an **existing database**: Take a backup and apply `supabase/migrations/20260927003133_security_remediation.sql`. **Do not** re-run `schema.sql` over an existing live database.
-   - Apply `supabase/migrations/20261207090000_profile_edit_requests.sql` when profile correction requests are enabled. It also creates the atomic admin-decision RPC and protected profile update trigger.
+   - Apply the `md-2.0` membership & security migrations in timestamp order:
+     1. `supabase/migrations/20261207090000_profile_edit_requests.sql` (`profile_edit_requests`, profile self-edit trigger, `decide_profile_edit_request` RPC)
+     2. `supabase/migrations/20261207100000_drive_open_treasurer_gate.sql` (`guard_drive_open` trigger restricting drive opening to `treasurer`/`chair`)
+     3. `supabase/migrations/20261207110000_batch_a_security_fixes.sql` (`guard_profile_insert` trigger, `orders_utr_unique_live` unique index, `decide_profile_edit_request` / `resubmit_rejected_order` updates)
+     4. `supabase/migrations/20261207120000_harden_profile_immutability.sql` (`block_member_profile_delete` trigger, per-command `profiles` RLS policies, `DELETE` revoke)
    - For **IEEEXtreme 20.0 (Hackathon Gateway)**:
      - When ready to enable hackathon registrations on the live Supabase project, execute the migration sequence in order:
        1. `supabase/migrations/20261016140000_ieeextreme_tables.sql` (base tables: `ieee_member_2026`, `xtreme_teams`, `xtreme_members`, RLS policies, registration RPC)

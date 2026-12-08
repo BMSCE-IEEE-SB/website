@@ -124,7 +124,7 @@ declare
   v_value text;
   v_status text;
 begin
-  if coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), current_setting('role'))
+  if coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', current_setting('role'))
        not in ('service_role', '"service_role"') then
     raise exception 'forbidden';
   end if;

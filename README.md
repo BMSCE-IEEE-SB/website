@@ -62,8 +62,8 @@ All landing-page text, chapters, testimonials, FAQs and ExeCom members are in `s
   - `/api/profile/edit-requests` validates requests, and `/api/admin/edit-requests` lets privileged admins approve or reject them.
   - Approval applies the change server-side and is recorded in the admin audit log. A database trigger prevents ordinary members from directly changing protected profile fields.
 - **Dynamic Drive Gating & Route Protection**:
-  - Live drive state fetched via `loadDriveStatus()` from `membership_config.is_drive_open` (and demo storage).
-  - `MEMBERSHIP_DRIVE_OPEN` is a hard code-level kill switch. Both the code switch and `is_drive_open` must allow registration.
+  - Live drive state fetched via `loadDriveStatus()` from `membership_config.is_drive_open` (single source of truth in DB/demo storage; fails closed on error).
+  - Opening the drive (`closed → open`) is restricted to `treasurer` and `chair` roles in the admin UI, API, and database trigger.
   - When closed, applicants navigating to `/membership/register`, `/membership/profile`, `/membership/chapters`, or `/membership/checkout` are protected by route guards and cannot create new applications. Existing member details remain viewable through `/account`.
 
 ---
@@ -218,7 +218,7 @@ SMTP_FROM="BMSCE IEEE" <ieee.sb@bmsce.ac.in>
 
 The service-role key must remain server-only: never rename it with a `NEXT_PUBLIC_` prefix. All checkout submissions, proof uploads, status mutations, manual receipts, settings updates, and admin tasks are processed strictly through server API endpoints (`/api/checkout/*` and `/api/admin/*`) utilizing this secret key. Direct client-side writes to sensitive tables are blocked by Supabase Row-Level Security. Deploy the application only after the migration succeeds, and verify registration, proof upload, admin verification, receipt delivery, manual-receipt auditing, and denial of direct client writes. Keep the Supabase backup until those checks pass.
 
-For profile correction requests, apply `supabase/migrations/20261207090000_profile_edit_requests.sql`. It creates the request table and unique pending-request constraint, locks protected profile fields against ordinary member updates, and adds the atomic `decide_profile_edit_request` approval/rejection RPC.
+For profile correction requests, drive-open gating, and profile/UTR hardening, apply the four migrations in order: `supabase/migrations/20261207090000_profile_edit_requests.sql`, `20261207100000_drive_open_treasurer_gate.sql`, `20261207110000_batch_a_security_fixes.sql`, and `20261207120000_harden_profile_immutability.sql`.
 
 ---
 

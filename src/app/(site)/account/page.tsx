@@ -179,7 +179,7 @@ export default function AccountPage() {
           id: 'demo-' + crypto.randomUUID().slice(0, 8),
           field: corrField,
           current_value: (profile?.[corrField] as string | undefined) ?? null,
-          requested_value: corrValue.trim(),
+          requested_value: check.value,
           reason: corrReason.trim(),
           status: 'pending',
           admin_note: null,
@@ -405,7 +405,7 @@ export default function AccountPage() {
               {profile && (
                 <button
                   type="button"
-                  onClick={() => { setCorrectionOpen(true); setCorrectionError(''); }}
+                  onClick={() => { setCorrectionOpen(true); setCorrValue(''); setCorrectionError(''); }}
                   className="inline-flex items-center gap-1 text-sm font-semibold text-brand-navy hover:text-brand-orange"
                 >
                   <Pencil className="h-3.5 w-3.5" /> Request a correction
@@ -529,7 +529,15 @@ export default function AccountPage() {
           </p>
           <form onSubmit={handleCorrection} className="space-y-5">
             <Field label="Field to correct" htmlFor="corr-field" required>
-              <Select id="corr-field" value={corrField} onChange={(e) => setCorrField(e.target.value as EditableProfileField)}>
+              <Select
+                id="corr-field"
+                value={corrField}
+                onChange={(e) => {
+                  setCorrField(e.target.value as EditableProfileField);
+                  setCorrValue('');
+                  setCorrectionError('');
+                }}
+              >
                 {EDITABLE_PROFILE_FIELDS.map((f) => (
                   <option key={f} value={f}>{FIELD_LABELS[f]}{profile[f] ? ` (currently: ${profile[f]})` : ''}</option>
                 ))}

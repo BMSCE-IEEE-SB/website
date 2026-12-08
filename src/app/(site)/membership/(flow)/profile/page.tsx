@@ -9,7 +9,7 @@ import { getCurrentUser, getLocalOrdersForUser, getLocalProfile, saveLocalProfil
 import { Alert, Field, Input, PageLoader, Select, Spinner } from '@/components/ui/form';
 import DemoNotice from '@/components/membership/DemoNotice';
 import { errorMessage } from '@/lib/utils';
-import { departments, pgDepartments } from '@/data/site';
+import { departmentName, departments, pgDepartments } from '@/data/site';
 import { CART_KEYS } from '@/lib/cart';
 import { PROGRAM_LABELS, loadDriveStatus, type Program } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
@@ -34,9 +34,10 @@ export default function ProfilePage() {
   // Once a profile is saved it locks: members cannot edit it directly.
   // Corrections go through an admin-approved request from the portal instead.
   const [lockedProfile, setLockedProfile] = useState<UserProfile | null>(null);
-  // Whether the user already has a submitted order — decides if the locked
-  // view offers "Continue to chapters" (not paid yet) or just portal links.
+  // Whether the user already has a submitted order and whether the drive is
+  // open — decides if the locked view offers "Continue to chapters".
   const [hasOrder, setHasOrder] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -68,11 +69,15 @@ export default function ProfilePage() {
         // view (but not change) their details.
         setLockedProfile(existing);
         try {
-          if (demo) {
-            setHasOrder(getLocalOrdersForUser(active.id).length > 0);
-          } else {
-            const { data: orders } = await supabase.from('orders').select('id').eq('user_id', active.id).limit(1);
-            if (alive) setHasOrder(Boolean(orders?.length));
+          const [orderFound, open] = await Promise.all([
+            demo
+              ? Promise.resolve(getLocalOrdersForUser(active.id).length > 0)
+              : supabase.from('orders').select('id').eq('user_id', active.id).limit(1).then((r) => Boolean(r.data?.length)),
+            loadDriveStatus().catch(() => false),
+          ]);
+          if (alive) {
+            setHasOrder(orderFound);
+            setDriveOpen(open);
           }
         } catch {}
         if (alive) setIsLoading(false);
@@ -141,10 +146,11 @@ export default function ProfilePage() {
   if (isLoading) return <PageLoader />;
 
   if (lockedProfile) {
+    const deptLabel = lockedProfile.department ? departmentName(lockedProfile.department) : '';
     const rows: Array<[string, string | undefined]> = [
       ['Name', [lockedProfile.first_name, lockedProfile.last_name].filter(Boolean).join(' ')],
       ['USN', lockedProfile.usn],
-      ['Department', lockedProfile.department ? `${lockedProfile.department} — ${departments.find(([c]) => c === lockedProfile.department)?.[1] ?? ''}` : undefined],
+      ['Department', lockedProfile.department ? (deptLabel !== lockedProfile.department ? `${lockedProfile.department} — ${deptLabel}` : lockedProfile.department) : undefined],
       ['Program', lockedProfile.program ? PROGRAM_LABELS[lockedProfile.program === 'PG' ? 'PG' : 'UG'] : undefined],
       ['Year of study', lockedProfile.year_of_study],
       ['Phone', lockedProfile.phone],
@@ -174,12 +180,12 @@ export default function ProfilePage() {
             ))}
           </dl>
           <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row">
-            {!hasOrder && (
+            {!hasOrder && driveOpen && (
               <Link href="/membership/chapters" className="btn btn-primary btn-lg flex-1">
                 Continue to chapters <ArrowRight className="h-4 w-4" />
               </Link>
             )}
-            <Link href="/account?correction=1" className={`btn ${hasOrder ? 'btn-primary' : 'btn-ghost'} btn-lg flex-1`}>
+            <Link href="/account?correction=1" className={`btn ${hasOrder || !driveOpen ? 'btn-primary' : 'btn-ghost'} btn-lg flex-1`}>
               Request a correction <ArrowRight className="h-4 w-4" />
             </Link>
             <Link href="/account" className="btn btn-ghost btn-lg flex-1">Back to my portal</Link>

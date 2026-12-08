@@ -239,7 +239,7 @@ Configure the financial parameters and operational state of the membership drive
 1. **Drive Status (`is_drive_open`)**:
    - **Active / Open (Registrations accepted)**: Front-end hero, navigation, and footer CTAs prominently display "Become a member" and guide visitors through the registration flow. Students can submit new membership applications.
    - **Closed (Public message shown)**: Front-end CTAs dynamically redirect focus to IEEEXtreme 20.0 (`/ieeextreme`). Any student visiting `/membership/register`, `/membership/profile`, or `/membership/chapters` is presented with an official "Membership drive has ended / Applications Closed" banner with one-click links to the Member Portal and IEEEXtreme 20.0, blocking new application submissions.
-   - **Code kill switch**: `MEMBERSHIP_DRIVE_OPEN` in `src/config/membership.ts` must also be `true`. It is intentionally independent of the database setting, so flipping only `is_drive_open` cannot reopen registration.
+   - **Treasurer/Chair gate**: Opening the drive (`closed → open`) is restricted to admins with the `treasurer` or `chair` role (enforced in the settings UI, `PUT /api/admin/settings`, and the `guard_drive_open` database trigger). Any privileged admin can close it or edit fees and payee details.
 2. **Base Membership Fee (₹)**: Mandatory branch membership fee.
 3. **Chapter Add-ons (₹)**: Individual dues for CS, PES, PELS/IES, WIE, and SSIT.
 4. **Branch UPI ID & Payee Name**: Configure the branch VPA (e.g. `bmsceieee@okhdfcbank`) and registered account title.

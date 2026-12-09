@@ -57,7 +57,7 @@ The BMSCE IEEE Student Branch requires a unified digital presence to drive and m
 4. **Checkout & Payment**:
    - Server-validated checkout intent (`/api/checkout/intent`) recalculating prices on the server.
    - Dynamic client-side UPI intent QR generation (`upi://pay?pa=...&am=...&tn=...`).
-   - Direct UPI payment box below QR: clickable UPI ID hyperlink (`neharamiah2006-1@oksbi`) with amount pre-filled, UPI Phone number (`6385525264`), single-tap mobile payment button, and copy buttons.
+   - Direct UPI payment box below QR: clickable UPI ID hyperlink (`neharamiah2006@oksbi`) with amount pre-filled, UPI Phone number (`6385525264`), single-tap mobile payment button, and copy buttons.
    - Single-click Copy UPI ID, Copy Amount, Copy Phone Number, and Download QR PNG buttons.
    - Secure payment proof screenshot upload (`/api/checkout/proof`) with server-side MIME and size checks (5MB limit).
    - Final submission via `/api/checkout/submit` creating order with `pending` status, setting `bmsce_paid=1` cookie & local state.

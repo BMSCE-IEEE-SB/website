@@ -100,10 +100,10 @@ interface RegistrationDrawerProps {
 }
 
 const EASE_OUT_ARR = [0.22, 1, 0.36, 1] as [number, number, number, number];
-const DEFAULT_UPI_ID = "bmsceieee@okicici";
+const DEFAULT_UPI_ID = "neharamiah2006@oksbi";
 const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
-  payee_vpa: "neharamiah2006-1@oksbi",
-  payee_name: "Neha Ramiah",
+  payee_vpa: "neharamiah2006@oksbi",
+  payee_name: "Neha R",
   treasurer_phone: "6385525264",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -80,8 +80,8 @@ export async function GET() {
       {
         events: [HACKER_TOWN_EVENT],
         paymentConfig: {
-          payee_vpa: 'neharamiah2006-1@oksbi',
-          payee_name: 'Neha Ramiah',
+          payee_vpa: 'neharamiah2006@oksbi',
+          payee_name: 'Neha R',
           treasurer_phone: '6385525264',
         },
       },
@@ -139,8 +139,8 @@ export async function GET() {
     const events = picked.map((ev) => withRegistrationState(ev as Record<string, unknown>, registered));
 
     const paymentConfig = {
-      payee_vpa: paymentRow?.payee_vpa || 'neharamiah2006-1@oksbi',
-      payee_name: paymentRow?.payee_name || 'Neha Ramiah',
+      payee_vpa: paymentRow?.payee_vpa || 'neharamiah2006@oksbi',
+      payee_name: paymentRow?.payee_name || 'Neha R',
       treasurer_phone: paymentRow?.treasurer_phone || '6385525264',
     };
 

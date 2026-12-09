@@ -61,7 +61,7 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     ieee_registration_cost: parseRegistrationCost(
       raw.ieee_registration_cost ?? raw.registration_cost
     ),
-    upi_id: raw.upi_id ? String(raw.upi_id) : "bmsceieee@okicici",
+    upi_id: raw.upi_id ? String(raw.upi_id) : "neharamiah2006@oksbi",
     team_size_min: Math.max(1, Number(raw.team_size_min ?? 1) || 1),
     team_size_max: Math.max(1, Number(raw.team_size_max ?? 4) || 4),
   };

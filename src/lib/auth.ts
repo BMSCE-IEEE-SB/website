@@ -477,8 +477,8 @@ const CHAPTERS_KEY = 'bmsce_admin_chapters';
 
 export const DEFAULT_SETTINGS: MembershipSettings = {
   base_fee: 1850,
-  payee_vpa: 'neharamiah2006-1@oksbi',
-  payee_name: 'Neha Ramiah',
+  payee_vpa: 'neharamiah2006@oksbi',
+  payee_name: 'Neha R',
   drive_year: 2026,
   is_drive_open: true,
   treasurer_name: 'Neha Ramiah',

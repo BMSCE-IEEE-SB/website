@@ -33,7 +33,7 @@ export function resolveProgramPricing(pricing: Pricing, program?: string | null)
   };
 }
 
-export const FALLBACK_PAYEE: Payee = { vpa: 'neharamiah2006-1@oksbi', name: 'Neha Ramiah' };
+export const FALLBACK_PAYEE: Payee = { vpa: 'neharamiah2006@oksbi', name: 'Neha R' };
 
 /** Demo-mode settings saved from /admin/settings. */
 export type DemoSettings = {

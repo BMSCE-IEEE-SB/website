@@ -170,7 +170,8 @@ export default function ScheduleView({ events, status, onRetry, onRegister }: Sc
 
               <ul className="iws-rows">
                 {g.events.map((ev, i) => {
-                  const ok = isRegisterable(ev);
+                  const closed = Boolean(ev.registration_status && ev.registration_status !== "open");
+                  const ok = isRegisterable(ev) && !closed;
                   const img = ev.image?.trim();
                   const open = !fine && openId === String(ev.id);
                   const panelId = `iws-panel-${ev.id}`;
@@ -201,7 +202,7 @@ export default function ScheduleView({ events, status, onRetry, onRegister }: Sc
                           )}
                         </span>
                       ) : (
-                        <span className="iws-row__soon">Soon</span>
+                        <span className="iws-row__soon">{closed ? (ev.registration_status === "full" ? "Full" : "Closed") : "Soon"}</span>
                       )}
                     </>
                   );

@@ -72,6 +72,7 @@ export default function HomePage() {
   }, []);
 
   const openRegister = useCallback((ev: WeekEvent) => {
+    if (ev.registration_status && ev.registration_status !== "open") return;
     haptic(10);
     const external = externalRegistrationUrl(ev);
     if (external) {
@@ -394,6 +395,7 @@ export default function HomePage() {
                   lastCardRef.current = idx;
                 }}
                 onSelect={(_idx: number, item: { event?: RegisterableEvent }) => {
+                  if (item?.event?.registration_status && item.event.registration_status !== "open") return;
                   haptic(10);
                   const external = externalRegistrationUrl(item?.event);
                   if (external) {

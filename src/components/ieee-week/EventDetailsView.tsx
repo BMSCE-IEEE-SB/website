@@ -687,7 +687,7 @@ export default function EventDetailsView({ eventId }: { eventId: string }) {
 
               {/* Primary CTA */}
               <div style={{ marginTop: "26px", display: "flex", flexWrap: "wrap", gap: "12px" }}>
-                {!NO_REGISTRATION_EVENTS.has(event.id) && (
+                {!NO_REGISTRATION_EVENTS.has(event.id) && status === "open" && (
                 <button
                   type="button"
                   onClick={() => {

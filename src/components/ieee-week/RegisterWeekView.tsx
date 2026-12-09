@@ -568,7 +568,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   flexWrap: "wrap",
                 }}
               >
-                {!NO_REGISTRATION_EVENTS.has(ev.id) && (
+                {!NO_REGISTRATION_EVENTS.has(ev.id) && (!ev.registration_status || ev.registration_status === "open") && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -843,6 +843,7 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
               if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
               if (NO_REGISTRATION_EVENTS.has(target.id)) return;
+              if (target.registration_status && target.registration_status !== "open") return;
               const external = externalRegistrationUrl(target);
               if (external) {
                 openExternalRegistration(external);

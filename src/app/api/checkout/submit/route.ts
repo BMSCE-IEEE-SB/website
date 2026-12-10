@@ -11,7 +11,10 @@ export async function POST(request: Request) {
   if (!isUuid(body?.intentId)) return jsonError('Checkout details are incomplete.');
   
   const validSizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
-  if (!validSizes.includes(body?.tshirtSize)) return jsonError('Invalid T-shirt size selected.');
+  const rawTshirtSize = typeof body?.tshirtSize === 'string' && body.tshirtSize.trim() ? body.tshirtSize.trim() : null;
+  if (rawTshirtSize !== null && !validSizes.includes(rawTshirtSize)) {
+    return jsonError('Invalid T-shirt size selected.');
+  }
 
   if (paymentMethod === 'UPI' && typeof body?.proofPath !== 'string') return jsonError('Checkout details are incomplete.');
 
@@ -27,8 +30,13 @@ export async function POST(request: Request) {
 
   const client = getAdminServiceClient();
   const { data: intent, error: intentError } = await client.from('checkout_intents')
-    .select('order_reference, expires_at, submitted_order_id').eq('id', body.intentId).eq('user_id', user.id).maybeSingle();
+    .select('order_reference, base_fee, expires_at, submitted_order_id').eq('id', body.intentId).eq('user_id', user.id).maybeSingle();
   if (intentError || !intent || new Date(intent.expires_at).getTime() <= Date.now()) return jsonError('Your checkout quote expired. Start checkout again.', 409);
+
+  const isAddonIntent = Number(intent.base_fee) === 0;
+  if (!isAddonIntent && !rawTshirtSize) {
+    return jsonError('Invalid T-shirt size selected.');
+  }
 
   if (paymentMethod === 'UPI') {
     // proof path format: {user_id}/{order_reference}.{ext}
@@ -60,7 +68,7 @@ export async function POST(request: Request) {
     p_intent_id: body.intentId,
     p_proof_path: proof,
     p_utr: utr,
-    p_tshirt_size: body.tshirtSize,
+    p_tshirt_size: isAddonIntent ? rawTshirtSize : rawTshirtSize,
     p_payment_method: paymentMethod,
   });
   if (error) {

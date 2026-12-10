@@ -16,6 +16,7 @@ export async function POST(request: Request) {
   if (chapterIds.length > 6) {
     return jsonError('Choose valid chapters to continue.');
   }
+  const isAddon = Boolean(body?.isAddon);
   try {
     const client = getAdminServiceClient();
     // Sensors Council (SC) is seeded by migration 20260928063000 at price=0.
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
       p_user_id: user.id,
       p_chapter_ids: chapterIds,
       p_program: program,
+      p_is_addon: isAddon,
     });
     if (error) {
       console.error('create_checkout_intent error:', error);

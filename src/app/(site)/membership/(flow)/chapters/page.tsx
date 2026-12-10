@@ -1,12 +1,12 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Check, Plus, Shirt, X } from 'lucide-react';
-import { getCurrentUser, getLocalProfile, hasPaidCookie, hasUserSubmittedPayment } from '@/lib/auth';
+import { getCurrentUser, getLocalOrdersForUser, getLocalProfile, hasPaidCookie, hasUserSubmittedPayment } from '@/lib/auth';
 import { isDemoMode, supabase } from '@/lib/supabase';
 import { chapters as chapterInfo, departmentName } from '@/data/site';
 import { loadDriveStatus, loadPricing, programOf, resolveProgramPricing, PROGRAM_LABELS, type Program } from '@/lib/pricing';
@@ -34,15 +34,19 @@ const infoFor = (code: string, name?: string) =>
     return false;
   });
 
-export default function ChaptersPage() {
+function ChaptersContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isAddon = searchParams.get('addon') === '1';
   const demo = isDemoMode();
   const [chapters, setChapters] = useState<CartChapter[]>([]);
+  const [ownedIds, setOwnedIds] = useState<string[]>([]);
   const [baseFee, setBaseFee] = useState(0);
   const [program, setProgram] = useState<Program>('UG');
   const [selected, setSelected] = useState<string[]>([]);
   const [tshirtSize, setTshirtSize] = useState('');
   const [sizeError, setSizeError] = useState(false);
+  const [addonError, setAddonError] = useState(false);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [department, setDepartment] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -52,13 +56,13 @@ export default function ChaptersPage() {
   useEffect(() => {
     let alive = true;
 
-    if (hasPaidCookie()) {
+    if (!isAddon && hasPaidCookie()) {
       router.replace('/account');
       return;
     }
 
     const onPageShow = () => {
-      if (hasPaidCookie()) {
+      if (!isAddon && hasPaidCookie()) {
         router.replace('/account');
       }
     };
@@ -68,15 +72,17 @@ export default function ChaptersPage() {
       const open = await loadDriveStatus();
       if (!alive) return;
       if (!open) {
-        router.replace('/membership/register');
+        router.replace(isAddon ? '/account' : '/membership/register');
         return;
       }
 
-      const paid = await hasUserSubmittedPayment();
-      if (!alive) return;
-      if (paid) {
-        router.replace('/account');
-        return;
+      if (!isAddon) {
+        const paid = await hasUserSubmittedPayment();
+        if (!alive) return;
+        if (paid) {
+          router.replace('/account');
+          return;
+        }
       }
 
       const user = await getCurrentUser().catch(() => null);
@@ -121,20 +127,75 @@ export default function ChaptersPage() {
       const resolved = resolveProgramPricing(pricing, prog);
       setProgram(prog);
       setChapters(resolved.chapters);
-      setBaseFee(resolved.baseFee);
-      // Restore the selection and T-shirt size if the student came back from checkout.
-      const freeIds = resolved.chapters.filter((c) => c.price === 0).map((c) => c.id);
-      try {
-        const prev: CartChapter[] = JSON.parse(sessionStorage.getItem(CART_KEYS.chapters) || '[]');
-        const prevIds = prev.map((c) => c.id).filter((id) => resolved.chapters.some((c) => c.id === id));
-        freeIds.forEach((fid) => {
-          if (!prevIds.includes(fid)) prevIds.push(fid);
-        });
-        setSelected(prevIds);
-        const savedSize = sessionStorage.getItem(CART_KEYS.tshirtSize);
-        if (savedSize) setTshirtSize(savedSize);
-      } catch {
-        setSelected(freeIds);
+
+      if (isAddon) {
+        // Add-on mode: student already has a live (pending/verified) order in this drive year.
+        const owned = new Set<string>();
+        let hasLiveOrder = false;
+        if (demo) {
+          const live = getLocalOrdersForUser(user.id).filter((o) => o.status === 'pending' || o.status === 'verified');
+          hasLiveOrder = live.length > 0;
+          for (const o of live) {
+            for (const name of o.chapters ?? []) {
+              const match = resolved.chapters.find((c) => c.name === name);
+              if (match) owned.add(match.id);
+            }
+          }
+        } else {
+          const { data: liveOrders } = await supabase
+            .from('orders')
+            .select('id, drive_year, order_items(chapter_id)')
+            .eq('user_id', user.id)
+            .in('status', ['pending', 'verified']);
+          if (!alive) return;
+          const currentYearOrders = (liveOrders ?? []).filter(
+            (o: { drive_year?: number | null }) => !pricing.driveYear || !o.drive_year || Number(o.drive_year) === pricing.driveYear,
+          );
+          hasLiveOrder = currentYearOrders.length > 0;
+          for (const o of currentYearOrders as Array<{ order_items?: Array<{ chapter_id: string }> | null }>) {
+            for (const item of o.order_items ?? []) {
+              if (item.chapter_id) owned.add(item.chapter_id);
+            }
+          }
+        }
+        if (!hasLiveOrder) {
+          router.replace('/membership/chapters');
+          return;
+        }
+        for (const c of resolved.chapters) {
+          if (c.price === 0) owned.add(c.id);
+        }
+        setOwnedIds(Array.from(owned));
+        setBaseFee(0);
+        try {
+          const wasAddon = sessionStorage.getItem(CART_KEYS.isAddon) === '1';
+          if (wasAddon) {
+            const prev: CartChapter[] = JSON.parse(sessionStorage.getItem(CART_KEYS.chapters) || '[]');
+            setSelected(prev.map((c) => c.id).filter((id) => !owned.has(id) && resolved.chapters.some((c) => c.id === id)));
+          } else {
+            setSelected([]);
+          }
+        } catch {
+          setSelected([]);
+        }
+      } else {
+        setOwnedIds([]);
+        setBaseFee(resolved.baseFee);
+        // Restore the selection and T-shirt size if the student came back from checkout.
+        const freeIds = resolved.chapters.filter((c) => c.price === 0).map((c) => c.id);
+        try {
+          const wasAddon = sessionStorage.getItem(CART_KEYS.isAddon) === '1';
+          const prev: CartChapter[] = wasAddon ? [] : JSON.parse(sessionStorage.getItem(CART_KEYS.chapters) || '[]');
+          const prevIds = prev.map((c) => c.id).filter((id) => resolved.chapters.some((c) => c.id === id));
+          freeIds.forEach((fid) => {
+            if (!prevIds.includes(fid)) prevIds.push(fid);
+          });
+          setSelected(prevIds);
+          const savedSize = sessionStorage.getItem(CART_KEYS.tshirtSize);
+          if (savedSize) setTshirtSize(savedSize);
+        } catch {
+          setSelected(freeIds);
+        }
       }
       setIsLoading(false);
     })();
@@ -142,7 +203,7 @@ export default function ChaptersPage() {
       alive = false;
       window.removeEventListener('pageshow', onPageShow);
     };
-  }, [router, demo]);
+  }, [router, demo, isAddon]);
 
   const deptLabel = departmentName(department);
 
@@ -153,6 +214,8 @@ export default function ChaptersPage() {
   const toggle = (id: string) => {
     const chapter = chapters.find((c) => c.id === id);
     if (chapter && chapter.price === 0) return;
+    if (isAddon && ownedIds.includes(id)) return;
+    setAddonError(false);
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
@@ -163,6 +226,26 @@ export default function ChaptersPage() {
   };
 
   const handleCheckout = () => {
+    if (isAddon) {
+      if (picked.length === 0) {
+        setAddonError(true);
+        return;
+      }
+      setAddonError(false);
+      setIsSubmitting(true);
+      const prev = sessionStorage.getItem(CART_KEYS.chapters);
+      const nextCart = JSON.stringify(picked);
+      if (prev !== nextCart || sessionStorage.getItem(CART_KEYS.isAddon) !== '1') {
+        sessionStorage.removeItem(CART_KEYS.orderRef);
+      }
+      sessionStorage.setItem(CART_KEYS.chapters, nextCart);
+      sessionStorage.setItem(CART_KEYS.baseFee, '0');
+      sessionStorage.removeItem(CART_KEYS.tshirtSize);
+      sessionStorage.setItem(CART_KEYS.program, program);
+      sessionStorage.setItem(CART_KEYS.isAddon, '1');
+      router.push('/membership/checkout?addon=1');
+      return;
+    }
     if (!tshirtSize) {
       setSizeError(true);
       const el = document.getElementById('tshirt-section');
@@ -175,11 +258,14 @@ export default function ChaptersPage() {
     const prevSize = sessionStorage.getItem(CART_KEYS.tshirtSize);
     const nextCart = JSON.stringify(picked);
     // A changed cart or size means a changed order configuration.
-    if (prev !== nextCart || prevSize !== tshirtSize) sessionStorage.removeItem(CART_KEYS.orderRef);
+    if (prev !== nextCart || prevSize !== tshirtSize || sessionStorage.getItem(CART_KEYS.isAddon) === '1') {
+      sessionStorage.removeItem(CART_KEYS.orderRef);
+    }
     sessionStorage.setItem(CART_KEYS.chapters, nextCart);
     sessionStorage.setItem(CART_KEYS.baseFee, String(baseFee));
     sessionStorage.setItem(CART_KEYS.tshirtSize, tshirtSize);
     sessionStorage.setItem(CART_KEYS.program, program);
+    sessionStorage.removeItem(CART_KEYS.isAddon);
     router.push('/membership/checkout');
   };
 
@@ -192,13 +278,15 @@ export default function ChaptersPage() {
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="display text-4xl text-ink sm:text-5xl">Pick your chapters</h1>
+            <h1 className="display text-4xl text-ink sm:text-5xl">{isAddon ? 'Add chapters' : 'Pick your chapters'}</h1>
             <span className={cn('rounded-full px-3 py-1 text-xs font-bold', program === 'PG' ? 'bg-brand-orange/10 text-brand-orange' : 'bg-sky-50 text-brand-navy')}>
               {PROGRAM_LABELS[program]}
             </span>
           </div>
           <p className="lead mt-3 max-w-xl">
-            Base membership is already included. Add any communities you want, as many as you like.
+            {isAddon
+              ? 'Add more technical chapters to your membership. Your base membership is already covered.'
+              : 'Base membership is already included. Add any communities you want, as many as you like.'}
             {program === 'PG' && ' Shown with the postgraduate fees set by the branch.'}
           </p>
         </div>
@@ -206,7 +294,8 @@ export default function ChaptersPage() {
 
       <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
-          {/* Free T-Shirt with Base Membership */}
+          {/* Free T-Shirt with Base Membership (standard flow only) */}
+          {!isAddon && (
           <div
             id="tshirt-section"
             className={cn(
@@ -288,11 +377,13 @@ export default function ChaptersPage() {
               )}
             </div>
           </div>
+          )}
 
           <motion.ul layout className="grid gap-4 sm:grid-cols-2">
             {ordered.map((c) => {
               const info = infoFor(c.code, c.name);
-              const on = selected.includes(c.id);
+              const owned = isAddon && ownedIds.includes(c.id);
+              const on = owned || selected.includes(c.id);
               const color = c.code === 'SC' ? '#14b8a6' : (info?.color ?? '#0b1b33');
               const chapterTitle = c.name.replace(/\s*joint chapter\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
               const heroText = info
@@ -303,14 +394,14 @@ export default function ChaptersPage() {
                   <div
                     className={cn(
                       'group relative block w-full overflow-hidden rounded-[26px] bg-white text-left transition-all duration-300',
-                      on ? 'shadow-[0_0_0_3px_var(--chapter),0_24px_40px_-24px_var(--chapter)]' : 'shadow-[0_1px_2px_rgb(11_27_51/0.05)] hover:-translate-y-1 hover:shadow-[0_20px_40px_-24px_rgb(11_27_51/0.35)]',
+                      owned ? 'opacity-80 ring-1 ring-line' : on ? 'shadow-[0_0_0_3px_var(--chapter),0_24px_40px_-24px_var(--chapter)]' : 'shadow-[0_1px_2px_rgb(11_27_51/0.05)] hover:-translate-y-1 hover:shadow-[0_20px_40px_-24px_rgb(11_27_51/0.35)]',
                     )}
                     style={{ '--chapter': color } as React.CSSProperties}
                   >
                     {/* Whole tile toggles; the "Learn more" link sits above this layer.
-                        Free chapters are always included, so their tile is not a button. */}
-                    {c.price === 0 ? (
-                      <div className="absolute inset-0 z-10 rounded-[26px]" role="img" aria-label={`${chapterTitle} — included with base membership`} />
+                        Free chapters and already-owned chapters are not selectable. */}
+                    {c.price === 0 || owned ? (
+                      <div className="absolute inset-0 z-10 rounded-[26px]" role="img" aria-label={`${chapterTitle} — ${owned ? 'already in your membership' : 'included with base membership'}`} />
                     ) : (
                       <button
                         type="button"
@@ -348,7 +439,9 @@ export default function ChaptersPage() {
                       )}
 
                       <div className="mt-4 flex items-center justify-between">
-                        <span className="font-display text-lg font-bold" style={{ color: on ? color : undefined }}>{c.price === 0 ? 'Included with base membership' : `+ ₹${c.price}`}</span>
+                        <span className="font-display text-lg font-bold" style={{ color: on ? color : undefined }}>
+                          {c.price === 0 ? 'Included with base membership' : owned ? 'Already in your membership' : `+ ₹${c.price}`}
+                        </span>
                         {info && (
                           <Link href={`/chapters/${info.slug}`} target="_blank" className="relative z-20 text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">
                             Learn more
@@ -377,15 +470,17 @@ export default function ChaptersPage() {
             <ul className="mt-5 space-y-2 text-sm">
               <li className="flex justify-between">
                 <span className="text-ink-soft">Base branch membership</span>
-                <span className="font-medium">₹{baseFee}</span>
+                <span className="font-medium">{isAddon ? 'Covered (₹0)' : `₹${baseFee}`}</span>
               </li>
-              <li className="flex items-center justify-between text-ink-soft">
-                <span className="flex items-center gap-2">
-                  <Shirt className="h-3.5 w-3.5 text-brand-orange" />
-                  Official IEEE T-Shirt {tshirtSize && <span className="font-mono text-xs font-bold text-ink">({tshirtSize})</span>}
-                </span>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">FREE</span>
-              </li>
+              {!isAddon && (
+                <li className="flex items-center justify-between text-ink-soft">
+                  <span className="flex items-center gap-2">
+                    <Shirt className="h-3.5 w-3.5 text-brand-orange" />
+                    Official IEEE T-Shirt {tshirtSize && <span className="font-mono text-xs font-bold text-ink">({tshirtSize})</span>}
+                  </span>
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">FREE</span>
+                </li>
+              )}
               <AnimatePresence initial={false}>
                 {picked.map((c) => (
                   <motion.li
@@ -421,14 +516,25 @@ export default function ChaptersPage() {
                 Please select your T-shirt size above.
               </p>
             )}
-            {picked.length === 0 && <p className="mt-3 text-xs text-muted">No chapters yet. That&apos;s fine, you can continue with base membership.</p>}
+            {addonError && (
+              <p className="mt-3 text-xs font-medium text-red-500">
+                Select at least one new chapter to add.
+              </p>
+            )}
+            {picked.length === 0 && (
+              <p className="mt-3 text-xs text-muted">
+                {isAddon
+                  ? 'Pick one or more new chapters to add to your membership.'
+                  : 'No chapters yet. That\u2019s fine, you can continue with base membership.'}
+              </p>
+            )}
             <button type="button" onClick={handleCheckout} disabled={isSubmitting} className="btn btn-primary btn-lg mt-6 hidden w-full lg:flex">
               {isSubmitting && <Spinner />}
               Continue to payment
               {!isSubmitting && <ArrowRight className="h-4 w-4" />}
             </button>
-            <Link href="/membership/profile" className="mt-4 flex items-center justify-center gap-1.5 text-sm text-muted hover:text-ink">
-              <ArrowLeft className="h-4 w-4" /> Edit my details{deptLabel ? ` (${department})` : ''}
+            <Link href={isAddon ? '/account' : '/membership/profile'} className="mt-4 flex items-center justify-center gap-1.5 text-sm text-muted hover:text-ink">
+              <ArrowLeft className="h-4 w-4" /> {isAddon ? 'Back to my portal' : `Edit my details${deptLabel ? ` (${department})` : ''}`}
             </Link>
           </div>
         </aside>
@@ -439,8 +545,10 @@ export default function ChaptersPage() {
         <div className="mx-auto flex max-w-xl items-center gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-muted">
-              {picked.length ? `${picked.length} chapter${picked.length > 1 ? 's' : ''} + base` : 'Base membership'}
-              {tshirtSize ? ` · Shirt: ${tshirtSize}` : ''}
+              {isAddon
+                ? (picked.length ? `${picked.length} add-on chapter${picked.length > 1 ? 's' : ''}` : 'Select chapters to add')
+                : (picked.length ? `${picked.length} chapter${picked.length > 1 ? 's' : ''} + base` : 'Base membership')}
+              {!isAddon && tshirtSize ? ` · Shirt: ${tshirtSize}` : ''}
             </p>
             <p className="display text-2xl text-ink">
               ₹<AnimatedNumber value={total} />
@@ -515,5 +623,13 @@ export default function ChaptersPage() {
         </Modal>
       )}
     </div>
+  );
+}
+
+export default function ChaptersPage() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <ChaptersContent />
+    </Suspense>
   );
 }

@@ -41,6 +41,7 @@ export default function SettingsPage() {
     if (saved.payeeName !== draft.payeeName) out.push(`Payee name: ${saved.payeeName} → ${draft.payeeName}`);
     if (saved.isDriveOpen !== draft.isDriveOpen) out.push(`Drive status: ${draft.isDriveOpen ? 'Open' : 'Closed'}`);
     if (saved.driveYear !== draft.driveYear) out.push(`Drive year: ${saved.driveYear} → ${draft.driveYear}`);
+    if ((saved.driveTag ?? '') !== (draft.driveTag ?? '').trim()) out.push(`Drive tag: ${saved.driveTag || '—'} → ${draft.driveTag?.trim() || '—'}`);
     if (saved.treasurerName !== draft.treasurerName) out.push(`Treasurer: ${saved.treasurerName} → ${draft.treasurerName}`);
     if (saved.treasurerRole !== draft.treasurerRole) out.push(`Treasurer role: ${saved.treasurerRole} → ${draft.treasurerRole}`);
     if (saved.treasurerPhone !== draft.treasurerPhone) out.push(`Treasurer phone: ${saved.treasurerPhone} → ${draft.treasurerPhone}`);
@@ -69,6 +70,7 @@ export default function SettingsPage() {
     draft.chapters.some((c) => !(c.price >= 0) || !(c.pgPrice >= 0)) && 'Chapter prices cannot be negative.',
     !draft.treasurerName?.trim() && 'Add the branch treasurer name for official receipts.',
     !draft.treasurerRole?.trim() && 'Add the treasurer designation / role.',
+    !/^[a-zA-Z0-9._-]{1,32}$/.test((draft.driveTag ?? '').trim()) && 'Drive tag must be 1–32 characters (letters, numbers, ., _, -).',
     attemptingToOpen && !canOpenDrive && 'Only the Treasurer or Branch Chair can open the membership drive.',
   ].filter(Boolean) as string[];
 
@@ -147,17 +149,32 @@ export default function SettingsPage() {
                   </p>
                 )}
               </div>
-              <div>
-                <label htmlFor="drive-year" className="field-label">Drive year</label>
-                <input
-                  id="drive-year"
-                  type="number"
-                  min={2020}
-                  max={2035}
-                  value={draft.driveYear ?? new Date().getFullYear()}
-                  onChange={(e) => setDraft({ ...draft, driveYear: Number(e.target.value) })}
-                  className="input font-mono text-sm max-w-xs"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="drive-year" className="field-label">Drive year</label>
+                  <input
+                    id="drive-year"
+                    type="number"
+                    min={2020}
+                    max={2035}
+                    value={draft.driveYear ?? new Date().getFullYear()}
+                    onChange={(e) => setDraft({ ...draft, driveYear: Number(e.target.value) })}
+                    className="input font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="drive-tag" className="field-label">Drive tag / version</label>
+                  <input
+                    id="drive-tag"
+                    type="text"
+                    maxLength={32}
+                    value={draft.driveTag ?? ''}
+                    onChange={(e) => setDraft({ ...draft, driveTag: e.target.value })}
+                    placeholder="md-2"
+                    className="input font-mono text-sm"
+                  />
+                  <p className="mt-1.5 text-xs text-muted">Stamped on new orders (e.g. md-1, md-2).</p>
+                </div>
               </div>
             </div>
           </section>

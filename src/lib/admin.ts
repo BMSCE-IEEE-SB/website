@@ -265,6 +265,7 @@ export type Settings = {
   vpa: string;
   payeeName: string;
   driveYear?: number;
+  driveTag?: string;
   isDriveOpen?: boolean;
   treasurerName?: string;
   treasurerRole?: string;
@@ -283,6 +284,7 @@ export async function loadSettings(): Promise<Settings> {
       vpa: payee.vpa,
       payeeName: payee.name,
       driveYear: demo?.driveYear ?? pricing.driveYear ?? new Date().getFullYear(),
+      driveTag: demo?.driveTag ?? 'md-2',
       isDriveOpen: demo?.isDriveOpen ?? pricing.isDriveOpen ?? false,
       treasurerName: 'Branch Treasurer',
       treasurerRole: 'Treasurer',
@@ -301,6 +303,7 @@ export async function loadSettings(): Promise<Settings> {
     vpa: settings.payee_vpa ?? '',
     payeeName: settings.payee_name ?? '',
     driveYear: Number(settings.drive_year ?? new Date().getFullYear()),
+    driveTag: settings.drive_tag ?? 'md-2',
     isDriveOpen: settings.is_drive_open ?? false,
     treasurerName: settings.treasurer_name ?? 'Branch Treasurer',
     treasurerRole: settings.treasurer_role ?? 'Treasurer',
@@ -329,6 +332,7 @@ export async function saveSettings(next: Settings, admin: AdminIdentity) {
       payeeName: next.payeeName,
       treasurerPhone: next.treasurerPhone,
       driveYear: next.driveYear,
+      driveTag: next.driveTag,
       isDriveOpen: next.isDriveOpen ?? false,
       prices: Object.fromEntries(next.chapters.map((c) => [c.id, c.price])),
       pgPrices: Object.fromEntries(next.chapters.map((c) => [c.id, c.pgPrice])),
@@ -345,6 +349,7 @@ export async function saveSettings(next: Settings, admin: AdminIdentity) {
           payee_vpa: next.vpa,
           payee_name: next.payeeName,
           drive_year: next.driveYear ?? new Date().getFullYear(),
+          drive_tag: (next.driveTag ?? 'md-2').trim(),
           is_drive_open: next.isDriveOpen ?? false,
           treasurer_name: next.treasurerName || 'Treasurer',
           treasurer_role: next.treasurerRole || 'Branch Treasurer',

@@ -230,6 +230,7 @@ describe('SAC Role & Membership Permissions', () => {
       payee_vpa: 'bmsce@upi',
       payee_name: 'BMSCE',
       drive_year: 2026,
+      drive_tag: 'md-2',
       is_drive_open,
       treasurer_name: 'Treasurer',
       treasurer_role: 'Treasurer',
@@ -296,6 +297,19 @@ describe('SAC Role & Membership Permissions', () => {
       vi.mocked(requireAdmin).mockResolvedValue(null);
       const res = await settingsRoute.PUT(putRequest(true));
       expect(res.status).toBe(401);
+    });
+
+    it('rejects invalid drive_tag values', async () => {
+      vi.mocked(requireAdmin).mockResolvedValue({ id: 'treasurer-1', email: 'treasurer@bmsce.ac.in', role: 'treasurer' });
+      vi.mocked(getAdminServiceClient).mockReturnValue(mockSettingsClient(true) as any);
+      const res = await settingsRoute.PUT(
+        new Request('http://localhost/api/admin/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ settings: { ...validSettings(true), drive_tag: 'invalid tag!' } }),
+        }),
+      );
+      expect(res.status).toBe(400);
     });
   });
 

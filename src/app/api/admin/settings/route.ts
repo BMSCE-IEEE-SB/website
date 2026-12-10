@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   if (!admin) return jsonError('Administrator sign-in is required.', 401);
   const client = getAdminServiceClient();
   const [{ data: settings, error: settingsError }, { data: chapters, error: chaptersError }] = await Promise.all([
-    client.from('membership_config').select('base_fee,pg_base_fee,payee_vpa,payee_name,drive_year,is_drive_open,treasurer_name,treasurer_role,treasurer_phone,signature_url').eq('id', 1).maybeSingle(),
+    client.from('membership_config').select('base_fee,pg_base_fee,payee_vpa,payee_name,drive_year,drive_tag,is_drive_open,treasurer_name,treasurer_role,treasurer_phone,signature_url').eq('id', 1).maybeSingle(),
     client.from('chapters').select('id,name,code,slug,price,pg_price,description,is_active,display_order').order('display_order'),
   ]);
   if (settingsError || chaptersError) return jsonError('Settings could not be loaded.', 503);
@@ -28,6 +28,10 @@ export async function PUT(request: Request) {
       typeof s.treasurer_name !== 'string' || !s.treasurer_name.trim() || s.treasurer_name.length > 120 ||
       typeof s.treasurer_role !== 'string' || !s.treasurer_role.trim() || s.treasurer_role.length > 120 ||
       typeof s.treasurer_phone !== 'string' || s.treasurer_phone.length > 40) return jsonError('Invalid membership settings.');
+  const driveTag = typeof s.drive_tag === 'string' ? s.drive_tag.trim() : '';
+  if (!/^[a-zA-Z0-9._-]{1,32}$/.test(driveTag)) {
+    return jsonError('Invalid drive tag. Use 1–32 letters, numbers, dots, underscores, or hyphens.');
+  }
   const client = getAdminServiceClient();
   // Opening the drive (closed → open) requires the Treasurer or Chair role.
   // Closing it, and all other settings edits, stay with any privileged admin.
@@ -38,10 +42,10 @@ export async function PUT(request: Request) {
   }
   const { error } = await client.from('membership_config').update({
     base_fee: Number(s.base_fee), pg_base_fee: Number(s.pg_base_fee), payee_vpa: s.payee_vpa.trim(), payee_name: s.payee_name.trim(), drive_year: Number(s.drive_year),
-    is_drive_open: s.is_drive_open, treasurer_name: s.treasurer_name.trim(), treasurer_role: s.treasurer_role.trim(), treasurer_phone: s.treasurer_phone.trim(),
+    drive_tag: driveTag, is_drive_open: s.is_drive_open, treasurer_name: s.treasurer_name.trim(), treasurer_role: s.treasurer_role.trim(), treasurer_phone: s.treasurer_phone.trim(),
   }).eq('id', 1);
   if (error) return jsonError('Membership settings could not be saved.', 409);
-  await recordAdminAudit(admin, 'settings.updated', 'membership_config', '1', { drive_year: Number(s.drive_year), is_drive_open: s.is_drive_open, was_drive_open: wasDriveOpen });
+  await recordAdminAudit(admin, 'settings.updated', 'membership_config', '1', { drive_year: Number(s.drive_year), drive_tag: driveTag, is_drive_open: s.is_drive_open, was_drive_open: wasDriveOpen });
   return Response.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
 }
 

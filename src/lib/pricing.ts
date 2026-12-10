@@ -43,6 +43,7 @@ export type DemoSettings = {
   payeeName: string;
   treasurerPhone?: string;
   driveYear?: number;
+  driveTag?: string;
   isDriveOpen?: boolean;
   prices: Record<string, number>;
   pgPrices: Record<string, number>;

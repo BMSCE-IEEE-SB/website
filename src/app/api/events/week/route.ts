@@ -4,7 +4,7 @@ import { getAdminServiceClient, jsonError } from '@/lib/server/supabase-admin';
 export const dynamic = 'force-dynamic';
 
 const EVENT_COLUMNS =
-  'id, title, category, chapter, date, time, venue, image, description, registration_cost, ieee_registration_cost, upi_id, team_size_min, team_size_max, is_ieee_week, is_featured, coordinators';
+  'id, title, category, chapter, date, time, venue, image, description, registration_cost, ieee_registration_cost, upi_id, team_size_min, team_size_max, is_ieee_week, is_featured, coordinators, registration_url';
 
 // Added by 20261204030000_event_poc_contacts.sql. Asked for separately so the events list still loads
 // if the site ships before that SQL has been run.
@@ -80,8 +80,8 @@ export async function GET() {
       {
         events: [HACKER_TOWN_EVENT],
         paymentConfig: {
-          payee_vpa: 'neharamiah2006-1@oksbi',
-          payee_name: 'Neha Ramiah',
+          payee_vpa: 'neharamiah2006@oksbi',
+          payee_name: 'Neha R',
           treasurer_phone: '6385525264',
         },
       },
@@ -139,8 +139,8 @@ export async function GET() {
     const events = picked.map((ev) => withRegistrationState(ev as Record<string, unknown>, registered));
 
     const paymentConfig = {
-      payee_vpa: paymentRow?.payee_vpa || 'neharamiah2006-1@oksbi',
-      payee_name: paymentRow?.payee_name || 'Neha Ramiah',
+      payee_vpa: paymentRow?.payee_vpa || 'neharamiah2006@oksbi',
+      payee_name: paymentRow?.payee_name || 'Neha R',
       treasurer_phone: paymentRow?.treasurer_phone || '6385525264',
     };
 

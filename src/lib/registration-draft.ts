@@ -21,6 +21,7 @@ export interface DraftTeamMember {
 }
 
 export interface DraftEventFields {
+  teamName?: string;
   teamSize: string;
   teamMembers: DraftTeamMember[];
 }

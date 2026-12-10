@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { Activity, BarChart3, Calendar, ClipboardCheck, ExternalLink, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { AdminProvider, useAdmin } from '@/components/admin/AdminContext';
 import { clearAdminSession } from '@/lib/auth';
 import { isDemoMode } from '@/lib/supabase';
@@ -16,6 +16,7 @@ const nav = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/orders', label: 'Applications', icon: ClipboardCheck, badge: 'pending' as const },
   { href: '/admin/events', label: 'Events', icon: Calendar },
+  { href: '/admin/events-overview', label: 'Events overview', icon: BarChart3 },
   { href: '/admin/xtreme', label: 'IEEEXtreme 20.0', icon: Trophy },
   { href: '/admin/members', label: 'Members', icon: Users },
   { href: '/admin/corrections', label: 'Corrections', icon: PenLine, badge: 'corrections' as const },

@@ -1,6 +1,7 @@
 "use client";
 
 import { NO_REGISTRATION_EVENTS } from "./noRegistration";
+import { externalRegistrationUrl, openExternalRegistration } from "./externalRegistration";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Calendar, MapPin, Sparkles } from "lucide-react";
@@ -41,6 +42,7 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     time: raw.time ? String(raw.time) : undefined,
     category: raw.category ? String(raw.category) : undefined,
     description: raw.description ? String(raw.description) : undefined,
+    registration_url: raw.registration_url ? String(raw.registration_url) : undefined,
     registration_deadline: raw.registration_deadline ? String(raw.registration_deadline) : undefined,
     capacity: typeof raw.capacity === "number" ? raw.capacity : undefined,
     seats_left: typeof raw.seats_left === "number" ? raw.seats_left : undefined,
@@ -59,7 +61,7 @@ function mapApiEvent(raw: Record<string, unknown>, idx: number): RegisterableEve
     ieee_registration_cost: parseRegistrationCost(
       raw.ieee_registration_cost ?? raw.registration_cost
     ),
-    upi_id: raw.upi_id ? String(raw.upi_id) : "bmsceieee@okicici",
+    upi_id: raw.upi_id ? String(raw.upi_id) : "neharamiah2006@oksbi",
     team_size_min: Math.max(1, Number(raw.team_size_min ?? 1) || 1),
     team_size_max: Math.max(1, Number(raw.team_size_max ?? 4) || 4),
   };
@@ -566,11 +568,16 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
                   flexWrap: "wrap",
                 }}
               >
-                {!NO_REGISTRATION_EVENTS.has(ev.id) && (
+                {!NO_REGISTRATION_EVENTS.has(ev.id) && (!ev.registration_status || ev.registration_status === "open") && (
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    const external = externalRegistrationUrl(ev);
+                    if (external) {
+                      openExternalRegistration(external);
+                      return;
+                    }
                     setSelectedEvent(ev);
                     setDrawerOpen(true);
                   }}
@@ -744,6 +751,36 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
             Select any event below to view entry details, form your team, and claim your official
             IEEE Week 2026 pass.
           </p>
+
+          <div
+            style={{
+              marginTop: "18px",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            <span
+              style={{
+                fontSize: "10.5px",
+                fontWeight: 700,
+                letterSpacing: "0.22em",
+                textTransform: "uppercase",
+                color: "rgba(247, 240, 220, 0.62)",
+              }}
+            >
+              In collaboration with
+            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/sponsors/comminent.png"
+              alt="Comminent"
+              width={900}
+              height={234}
+              style={{ display: "block", height: "30px", width: "auto", maxWidth: "70vw", opacity: 0.95 }}
+            />
+          </div>
         </header>
 
         {loading ? (
@@ -806,6 +843,12 @@ export default function RegisterWeekView({ initialEvents }: RegisterWeekViewProp
               const hasPoster = Boolean((target.image || target.posterSrc || "").trim());
               if (IS_HACKER_TOWN(target.title) && !hasPoster) return;
               if (NO_REGISTRATION_EVENTS.has(target.id)) return;
+              if (target.registration_status && target.registration_status !== "open") return;
+              const external = externalRegistrationUrl(target);
+              if (external) {
+                openExternalRegistration(external);
+                return;
+              }
               setSelectedEvent(target);
               setDrawerOpen(true);
             }}

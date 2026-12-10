@@ -11,6 +11,7 @@ import RegistrationDrawer, {
 } from "../../components/ieee-week/RegistrationDrawer";
 import ScheduleView, { type EventsStatus } from "../../components/ieee-week/ScheduleView";
 import type { WeekEvent } from "../../components/ieee-week/scheduleUtils";
+import { externalRegistrationUrl, openExternalRegistration } from "../../components/ieee-week/externalRegistration";
 import { haptic, posterTransition } from "../../components/ieee-week/motion";
 import "../../components/ieee-week/motion.css";
 import "../../components/ieee-week/ieee-week-mobile.css";
@@ -71,7 +72,13 @@ export default function HomePage() {
   }, []);
 
   const openRegister = useCallback((ev: WeekEvent) => {
+    if (ev.registration_status && ev.registration_status !== "open") return;
     haptic(10);
+    const external = externalRegistrationUrl(ev);
+    if (external) {
+      openExternalRegistration(external);
+      return;
+    }
     posterTransition(
       findPoster(ev.id),
       () => {
@@ -168,13 +175,15 @@ export default function HomePage() {
     let lastTime = performance.now();
 
     const applyProgress = (p: number) => {
-      const heroOut = smoothstep(0.02, 0.55, p);
+      // The wordmark leaves completely before the theme text starts to appear. Overlapping them put two
+      // half-faded layers of text on top of each other mid-scroll.
+      const heroOut = smoothstep(0.02, 0.34, p);
       const heroOpacity = 1 - heroOut;
       const heroScale = 1 - heroOut * 0.04;
       const heroY = -heroOut * 24;
 
-      // About settles by 0.75 and then holds still before the events section arrives
-      const aboutIn = smoothstep(0.28, 0.75, p);
+      // About settles by 0.74 and then holds still before the events section arrives
+      const aboutIn = smoothstep(0.36, 0.74, p);
       const aboutY = (1 - aboutIn) * 28;
       const interactive = aboutIn > 0.5;
 
@@ -386,7 +395,13 @@ export default function HomePage() {
                   lastCardRef.current = idx;
                 }}
                 onSelect={(_idx: number, item: { event?: RegisterableEvent }) => {
+                  if (item?.event?.registration_status && item.event.registration_status !== "open") return;
                   haptic(10);
+                  const external = externalRegistrationUrl(item?.event);
+                  if (external) {
+                    openExternalRegistration(external);
+                    return;
+                  }
                   setSelectedEvent(item?.event ?? null);
                   setRegOpen(true);
                 }}

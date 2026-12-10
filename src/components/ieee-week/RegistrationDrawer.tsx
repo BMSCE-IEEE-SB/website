@@ -37,6 +37,7 @@ export interface RegisterableEvent {
   src?: string;
   registration_cost?: number;
   ieee_registration_cost?: number;
+  registration_url?: string | null;
   upi_id?: string;
   team_size_min?: number;
   team_size_max?: number;
@@ -99,10 +100,10 @@ interface RegistrationDrawerProps {
 }
 
 const EASE_OUT_ARR = [0.22, 1, 0.36, 1] as [number, number, number, number];
-const DEFAULT_UPI_ID = "bmsceieee@okicici";
+const DEFAULT_UPI_ID = "neharamiah2006@oksbi";
 const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
-  payee_vpa: "neharamiah2006-1@oksbi",
-  payee_name: "Neha Ramiah",
+  payee_vpa: "neharamiah2006@oksbi",
+  payee_name: "Neha R",
   treasurer_phone: "6385525264",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -255,6 +256,7 @@ export default function RegistrationDrawer({
   const [isIeeeMember, setIsIeeeMember] = useState(false);
   const [ieeeMemberId, setIeeeMemberId] = useState("");
   const [teamSize, setTeamSize] = useState("1");
+  const [teamName, setTeamName] = useState("");
   const [teamMembers, setTeamMembers] = useState<
     Array<{
       name: string;
@@ -363,6 +365,7 @@ export default function RegistrationDrawer({
       setIsIeeeMember(id.isIeeeMember);
       setIeeeMemberId(id.ieeeMemberId);
       setTeamMembers(Array.isArray(eventDraft?.teamMembers) ? eventDraft.teamMembers : []);
+      setTeamName(typeof eventDraft?.teamName === "string" ? eventDraft.teamName : "");
       setRestored(hasIdentity(id));
       setHydrated(true);
       setStep(1);
@@ -391,7 +394,7 @@ export default function RegistrationDrawer({
     saveDraft(
       { fullName, email, usn, phone, isIeeeMember, ieeeMemberId },
       selectedEventId,
-      { teamSize, teamMembers }
+      { teamSize, teamMembers, teamName }
     );
   }, [
     isDrawerOpen,
@@ -406,6 +409,7 @@ export default function RegistrationDrawer({
     selectedEventId,
     teamSize,
     teamMembers,
+    teamName,
   ]);
 
   // Browser/phone Back closes the drawer (instead of leaving the page). Keeps Next's own history
@@ -502,6 +506,7 @@ export default function RegistrationDrawer({
   };
 
   const extraCount = Math.max(0, Number(teamSize) - 1);
+  const isTeamEvent = (activeEvent?.team_size_max ?? 1) > 1;
   const emailInvalid = email.trim().length > 0 && !EMAIL_RE.test(email.trim());
   const activeRaw = (events ?? []).find((e) => String((e as RegisterableEvent).id) === activeEvent?.id) as
     | RegisterableEvent
@@ -514,7 +519,8 @@ export default function RegistrationDrawer({
     EMAIL_RE.test(email.trim()) &&
     usn.trim().length >= 3 &&
     phone.trim().length >= 8 &&
-    (!isIeeeMember || ieeeMemberId.trim().length > 0);
+    (!isIeeeMember || ieeeMemberId.trim().length > 0) &&
+    (!isTeamEvent || extraCount === 0 || teamName.trim().length > 1);
 
   const isTeamValid =
     extraCount === 0 ||
@@ -633,6 +639,7 @@ export default function RegistrationDrawer({
     formData.append("isIeeeMember", String(isIeeeMember));
     formData.append("ieeeMemberId", isIeeeMember ? ieeeMemberId.trim() : "");
     formData.append("teamSize", String(teamSize));
+    formData.append("teamName", extraCount > 0 ? teamName.trim() : "");
     formData.append(
       "teamMembers",
       JSON.stringify(
@@ -695,6 +702,7 @@ export default function RegistrationDrawer({
     setCopiedRef(false);
     setTeamSize(String(activeEvent?.team_size_min ?? 1));
     setTeamMembers([]);
+    setTeamName("");
     setRestored(hasIdentity({ fullName, email, usn, phone, isIeeeMember, ieeeMemberId }));
   };
 
@@ -708,6 +716,7 @@ export default function RegistrationDrawer({
     setIeeeMemberId("");
     setTeamSize(String(activeEvent?.team_size_min ?? 1));
     setTeamMembers([]);
+    setTeamName("");
     setRestored(false);
   };
 
@@ -1180,6 +1189,26 @@ export default function RegistrationDrawer({
                     )}
                   </div>
                 </div>
+
+                {isTeamEvent && Number(teamSize) > 1 && (
+                  <div>
+                    <label htmlFor={`${uid}-team-name`} style={LABEL_STYLE}>
+                      Team Name <span style={{ color: "#fb7185" }}>*</span>
+                    </label>
+                    <input
+                      id={`${uid}-team-name`}
+                      className="rd-input"
+                      autoComplete="off"
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      placeholder="Your team's name"
+                      style={INPUT_STYLE}
+                    />
+                  </div>
+                )}
               </motion.form>
             )}
 

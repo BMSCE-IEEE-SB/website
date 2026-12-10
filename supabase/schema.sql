@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS public.events (
 -- ---------------------------------------------------------------------------
 
 INSERT INTO public.membership_config (id, base_fee, payee_vpa, payee_name, drive_year, is_drive_open, treasurer_name, treasurer_role, treasurer_phone)
-VALUES (1, 1850, 'neharamiah2006-1@oksbi', 'Neha Ramiah', 2026, true, 'Neha Ramiah', 'Treasurer and MDC', '6385525264')
+VALUES (1, 1850, 'neharamiah2006@oksbi', 'Neha R', 2026, true, 'Neha Ramiah', 'Treasurer and MDC', '6385525264')
 ON CONFLICT (id) DO UPDATE SET
   base_fee = EXCLUDED.base_fee,
   payee_vpa = EXCLUDED.payee_vpa,

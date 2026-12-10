@@ -26,12 +26,18 @@ export function formatDateTime(date: string | Date) {
   return `${formatDate(d)}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
+const NETWORK_ERROR_RE = /^(failed to fetch|load failed|networkerror when attempting to fetch resource)/i;
+
 export function errorMessage(err: unknown, fallback = 'Something went wrong. Please try again.') {
-  if (err instanceof Error && err.message) return err.message;
-  if (typeof err === 'object' && err && 'message' in err && typeof (err as { message: unknown }).message === 'string') {
-    return (err as { message: string }).message;
+  let msg = '';
+  if (err instanceof Error && err.message) msg = err.message;
+  else if (typeof err === 'object' && err && 'message' in err && typeof (err as { message: unknown }).message === 'string') {
+    msg = (err as { message: string }).message;
   }
-  return fallback;
+  if (!msg) return fallback;
+  return NETWORK_ERROR_RE.test(msg.trim())
+    ? 'Network error — check your internet connection and try again.'
+    : msg;
 }
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;

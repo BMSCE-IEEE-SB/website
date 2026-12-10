@@ -6,6 +6,7 @@ export const CART_KEYS = {
   orderRef: 'checkout_order_ref',
   tshirtSize: 'checkout_tshirt_size',
   program: 'checkout_program',
+  isAddon: 'checkout_is_addon',
   intentQuote: 'checkout_intent_quote',
 };
 
@@ -22,8 +23,13 @@ export type IntentQuote = {
   orderRef: string;
   payeeVpa: string;
   payeeName: string;
+  isAddon?: boolean;
   savedAt: number;
 };
+
+export function cartFingerprint(chapterIds: string[], tshirtSize?: string | null, isAddon?: boolean): string {
+  return `${[...chapterIds].sort().join(',')}|${tshirtSize || ''}|${isAddon ? 'addon' : 'base'}`;
+}
 
 export function readIntentQuote(): IntentQuote | null {
   try {
@@ -50,14 +56,15 @@ export function clearIntentQuote() {
   } catch {}
 }
 
-export function readCart(): { chapters: CartChapter[]; baseFee: number; tshirtSize?: string | null; program?: string | null } | null {
+export function readCart(): { chapters: CartChapter[]; baseFee: number; tshirtSize?: string | null; program?: string | null; isAddon?: boolean } | null {
   const rawFee = sessionStorage.getItem(CART_KEYS.baseFee);
   if (rawFee === null) return null;
   try {
     const chapters: CartChapter[] = JSON.parse(sessionStorage.getItem(CART_KEYS.chapters) || '[]');
     const tshirtSize = sessionStorage.getItem(CART_KEYS.tshirtSize) || null;
     const program = sessionStorage.getItem(CART_KEYS.program) || null;
-    return { chapters, baseFee: Number(rawFee), tshirtSize, program };
+    const isAddon = sessionStorage.getItem(CART_KEYS.isAddon) === '1';
+    return { chapters, baseFee: Number(rawFee), tshirtSize, program, isAddon };
   } catch {
     return null;
   }

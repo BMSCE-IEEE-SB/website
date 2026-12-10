@@ -373,9 +373,9 @@ export default function AccountPage() {
 
         {/* Quick links */}
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {(driveOpen
+          {(driveOpen && profile && orders.some((o) => o.status === 'pending' || o.status === 'verified')
             ? [
-                { href: '/membership', icon: Plus, title: 'Add chapters', text: 'Start a new application with more chapters.' },
+                { href: '/membership/chapters?addon=1', icon: Plus, title: 'Add chapters', text: 'Start a new application with more chapters.' },
                 { href: '/ieee-week', icon: Sparkles, title: 'IEEE Week', text: 'Events, competitions and workshops.' },
                 { href: '/#chapters', icon: Layers, title: 'Explore chapters', text: 'See what each community is working on.' },
               ]
@@ -492,7 +492,7 @@ export default function AccountPage() {
                       </div>
                       <div>
                         <dt className="text-xs text-muted">Official T-Shirt</dt>
-                        <dd className="mt-0.5 font-medium">{o.tshirt_size ? `Size ${o.tshirt_size}` : 'Standard'}</dd>
+                        <dd className="mt-0.5 font-medium">{o.tshirt_size ? `Size ${o.tshirt_size}` : Number(o.base_fee) === 0 ? 'Add-on (none)' : 'Standard'}</dd>
                       </div>
                       <div className="col-span-2 sm:col-span-1">
                         <dt className="text-xs text-muted">Chapters</dt>

@@ -188,7 +188,9 @@ export function computeFlags(orders: Order[], pricing: Pricing | null): Map<stri
   const byUsn = new Map<string, Order[]>();
   for (const o of orders) {
     if (o.utr_reference) byUtr.set(o.utr_reference, [...(byUtr.get(o.utr_reference) ?? []), o]);
-    if (o.usn && o.status !== 'rejected') byUsn.set(o.usn.toUpperCase(), [...(byUsn.get(o.usn.toUpperCase()) ?? []), o]);
+    if (o.usn && o.status !== 'rejected' && Number(o.base_fee) > 0) {
+      byUsn.set(o.usn.toUpperCase(), [...(byUsn.get(o.usn.toUpperCase()) ?? []), o]);
+    }
   }
   for (const [utr, list] of byUtr) {
     if (list.length < 2) continue;

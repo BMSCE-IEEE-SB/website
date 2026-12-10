@@ -59,8 +59,13 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/membership/chapters') ||
     pathname.startsWith('/membership/checkout');
 
+  // Allow existing members/applicants into chapters/checkout when explicitly adding chapters (?addon=1).
+  const isAddonFlow =
+    request.nextUrl.searchParams.get('addon') === '1' &&
+    (pathname.startsWith('/membership/chapters') || pathname.startsWith('/membership/checkout'));
+
   // If the user has already paid, redirect any registration or onboarding attempt to /account
-  if (hasPaidCookie && (isRegistrationWorkflow || (REGISTRATION_ONLY_MODE && !isLocalhost && pathname === '/'))) {
+  if (hasPaidCookie && !isAddonFlow && (isRegistrationWorkflow || (REGISTRATION_ONLY_MODE && !isLocalhost && pathname === '/'))) {
     const redirectUrl = isLocalhost
       ? new URL('/account', request.url)
       : new URL('/account', `https://${targetHost}`);

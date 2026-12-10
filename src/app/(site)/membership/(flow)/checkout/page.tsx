@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowLeft, Check, Copy, Download, Smartphone } from 'lucide-react';
 import { isDemoMode, supabase } from '@/lib/supabase';
 import { getCurrentUser, hasPaidCookie, hasUserSubmittedPayment, markPaymentSubmitted, saveLocalOrder, type SessionUser } from '@/lib/auth';
-import { clearCart, clearIntentQuote, getOrCreateOrderRef, readCart, readIntentQuote, saveIntentQuote, type CartChapter } from '@/lib/cart';
+import { cartFingerprint, clearCart, clearIntentQuote, getOrCreateOrderRef, readCart, readIntentQuote, saveIntentQuote, type CartChapter } from '@/lib/cart';
 import { FALLBACK_PAYEE, loadPayee, programOf, PROGRAM_LABELS, type Program } from '@/lib/pricing';
 import { Alert, Field, FileDrop, Input, PageLoader, Spinner } from '@/components/ui/form';
 import DemoNotice from '@/components/membership/DemoNotice';
@@ -37,8 +37,10 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isAddon = searchParams.get('addon') === '1';
   const demo = isDemoMode();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [chapters, setChapters] = useState<CartChapter[]>([]);
@@ -63,7 +65,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CASH'>('UPI');
 
   // Fetch a fresh server quote, retrying once on transient network errors.
-  const requestIntent = useCallback(async (chapterIds: string[], tshirt: string, fallbackError: string) => {
+  const requestIntent = useCallback(async (chapterIds: string[], tshirt: string, addon: boolean, fallbackError: string) => {
     const attempt = async () => {
       const { data: session } = await supabase.auth.getSession();
       const response = await fetch('/api/checkout/intent', {
@@ -72,7 +74,7 @@ export default function CheckoutPage() {
           'Content-Type': 'application/json',
           ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}),
         },
-        body: JSON.stringify({ chapterIds }),
+        body: JSON.stringify({ chapterIds, isAddon: addon }),
         cache: 'no-store',
       });
       const quote = await response.json().catch(() => null);
@@ -99,7 +101,7 @@ export default function CheckoutPage() {
     setPayee(quote.payee_name);
     loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
     saveIntentQuote({
-      fingerprint: `${(quote.chapters as CartChapter[]).map((c) => c.id).sort().join(',')}|${tshirt}`,
+      fingerprint: cartFingerprint((quote.chapters as CartChapter[]).map((c) => c.id), addon ? '' : tshirt, addon),
       intentId: quote.id,
       chapters: quote.chapters,
       baseFee: Number(quote.base_fee),
@@ -107,6 +109,7 @@ export default function CheckoutPage() {
       orderRef: quote.order_reference,
       payeeVpa: quote.payee_vpa,
       payeeName: quote.payee_name,
+      isAddon: addon,
       savedAt: Date.now(),
     });
   }, []);
@@ -115,11 +118,13 @@ export default function CheckoutPage() {
     setLoadError('');
     setIsLoading(true);
     try {
-      const paid = await hasUserSubmittedPayment();
-      if (!aliveRef.current) return;
-      if (paid) {
-        router.replace('/account');
-        return;
+      if (!isAddon) {
+        const paid = await hasUserSubmittedPayment();
+        if (!aliveRef.current) return;
+        if (paid) {
+          router.replace('/account');
+          return;
+        }
       }
 
       const active = await getCurrentUser().catch(() => null);
@@ -131,14 +136,15 @@ export default function CheckoutPage() {
       const cart = readCart();
       if (!cart) {
         // Opened checkout directly: the amount is unknown, so pick chapters first.
-        router.replace('/membership/chapters');
+        router.replace(isAddon ? '/membership/chapters?addon=1' : '/membership/chapters');
         return;
       }
+      const addon = isAddon || Boolean(cart.isAddon);
       setUser(active);
-      setTshirtSize(cart.tshirtSize || '');
+      setTshirtSize(addon ? '' : (cart.tshirtSize || ''));
       if (demo) {
         setChapters(cart.chapters);
-        setBaseFee(cart.baseFee);
+        setBaseFee(addon ? 0 : cart.baseFee);
         setProgram(programOf(cart.program));
         setOrderRef(getOrCreateOrderRef());
         const p = await loadPayee();
@@ -148,13 +154,17 @@ export default function CheckoutPage() {
           setTreasurerPhone(p.phone ?? '');
         }
       } else {
-        if (!cart.tshirtSize || !cart.chapters.every((chapter) => /^[0-9a-f-]{36}$/i.test(chapter.id))) {
-          router.replace('/membership/chapters');
+        if ((!addon && !cart.tshirtSize) || !cart.chapters.every((chapter) => /^[0-9a-f-]{36}$/i.test(chapter.id))) {
+          router.replace(addon ? '/membership/chapters?addon=1' : '/membership/chapters');
           return;
         }
         // Reuse the saved server quote across reloads (same intent/order
         // reference) unless the chapter/T-shirt selection changed.
-        const fingerprint = `${cart.chapters.map((c) => c.id).sort().join(',')}|${cart.tshirtSize || ''}`;
+        const fingerprint = cartFingerprint(
+          cart.chapters.map((c) => c.id),
+          addon ? '' : cart.tshirtSize,
+          addon,
+        );
         const saved = readIntentQuote();
         if (saved && saved.fingerprint === fingerprint) {
           if (!aliveRef.current) return;
@@ -169,7 +179,7 @@ export default function CheckoutPage() {
           // phone change shows immediately.
           loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
         } else {
-          await requestIntent(cart.chapters.map((chapter) => chapter.id), cart.tshirtSize || '', 'Checkout could not be started.');
+          await requestIntent(cart.chapters.map((chapter) => chapter.id), addon ? '' : (cart.tshirtSize || ''), addon, 'Checkout could not be started.');
         }
       }
       if (aliveRef.current) setIsLoading(false);
@@ -179,19 +189,19 @@ export default function CheckoutPage() {
         setIsLoading(false);
       }
     }
-  }, [router, demo, requestIntent]);
+  }, [router, demo, isAddon, requestIntent]);
 
   useEffect(() => {
     aliveRef.current = true;
 
     // If back button or direct navigation occurred after paying, redirect to /account
-    if (hasPaidCookie()) {
+    if (!isAddon && hasPaidCookie()) {
       router.replace('/account');
       return;
     }
 
     const onPageShow = () => {
-      if (hasPaidCookie()) {
+      if (!isAddon && hasPaidCookie()) {
         router.replace('/account');
       }
     };
@@ -214,14 +224,15 @@ export default function CheckoutPage() {
     setQuoteStale(false);
     setError('');
     try {
-      await requestIntent(chapters.map((chapter) => chapter.id), tshirtSize || '', 'Your price quote could not be refreshed.');
+      const addon = isAddon || baseFee === 0;
+      await requestIntent(chapters.map((chapter) => chapter.id), addon ? '' : (tshirtSize || ''), addon, 'Your price quote could not be refreshed.');
       setError('');
     } catch (err) {
       if (aliveRef.current) setError(errorMessage(err, 'Your price quote could not be refreshed. Try again.'));
     } finally {
       if (aliveRef.current) setRefreshing(false);
     }
-  }, [chapters, tshirtSize, requestIntent]);
+  }, [chapters, tshirtSize, isAddon, baseFee, requestIntent]);
 
   const total = baseFee + chapters.reduce((s, c) => s + Number(c.price), 0);
   const upiLink = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payee)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderRef)}`;
@@ -279,7 +290,7 @@ export default function CheckoutPage() {
           program,
           base_fee: baseFee,
           total_amount: total,
-          tshirt_size: tshirtSize || undefined,
+          tshirt_size: isAddon || baseFee === 0 ? undefined : (tshirtSize || undefined),
           payment_screenshot_url: dataUrl || undefined,
           payment_method: paymentMethod,
           utr_reference: cleanUtr || undefined,
@@ -317,7 +328,7 @@ export default function CheckoutPage() {
         const submit = await fetch('/api/checkout/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` },
-          body: JSON.stringify({ intentId: checkoutIntentId, proofPath, utr: cleanUtr, tshirtSize, paymentMethod }),
+          body: JSON.stringify({ intentId: checkoutIntentId, proofPath, utr: cleanUtr, tshirtSize: isAddon || baseFee === 0 ? null : tshirtSize, paymentMethod }),
         });
         const result = await submit.json().catch(() => null);
         if (!submit.ok) {
@@ -543,7 +554,7 @@ export default function CheckoutPage() {
               {isSubmitting && <Spinner />}
               {isSubmitting ? 'Submitting…' : 'Submit registration'}
             </button>
-            <Link href="/membership/chapters" className="flex items-center justify-center gap-1.5 text-sm text-muted hover:text-ink">
+            <Link href={isAddon || baseFee === 0 ? '/membership/chapters?addon=1' : '/membership/chapters'} className="flex items-center justify-center gap-1.5 text-sm text-muted hover:text-ink">
               <ArrowLeft className="h-4 w-4" /> Change chapters
             </Link>
           </form>
@@ -551,5 +562,13 @@ export default function CheckoutPage() {
       </div>
       )}
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <CheckoutContent />
+    </Suspense>
   );
 }

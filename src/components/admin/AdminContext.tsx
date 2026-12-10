@@ -3,7 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getAdminUser, type Order } from '@/lib/auth';
-import { computeFlags, fetchOrders, type AdminIdentity, type Flag } from '@/lib/admin';
+import { canModifyMembership, computeFlags, fetchOrders, type AdminIdentity, type Flag } from '@/lib/admin';
+import { adminFetch } from '@/lib/admin-api';
+import { isDemoMode } from '@/lib/supabase';
 import { loadPricing, type Pricing } from '@/lib/pricing';
 
 type Ctx = {
@@ -11,6 +13,7 @@ type Ctx = {
   orders: Order[];
   pricing: Pricing | null;
   flags: Map<string, Flag[]>;
+  pendingCorrections: number;
   error: string;
   reload: () => Promise<void>;
   toast: (tone: 'success' | 'error' | 'info', text: string) => void;
@@ -30,6 +33,7 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
   const [admin, setAdmin] = useState<AdminIdentity | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [pricing, setPricing] = useState<Pricing | null>(null);
+  const [pendingCorrections, setPendingCorrections] = useState(0);
   const [error, setError] = useState('');
 
   const loadDataFor = useCallback(async (role?: string) => {
@@ -45,6 +49,26 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
     } catch (err) {
       setError((err as Error).message);
     }
+    // Pending correction count for the nav badge. Skip roles that cannot
+    // review corrections (SAC / event-coordinator) to avoid 403 noise.
+    if (!canModifyMembership({ id: '', email: '', role })) {
+      setPendingCorrections(0);
+      return;
+    }
+    try {
+      if (isDemoMode()) {
+        const raw = localStorage.getItem('bmsce_demo_edit_requests');
+        const all = (raw ? JSON.parse(raw) : {}) as Record<string, { status?: string }[]>;
+        setPendingCorrections(Object.values(all).flat().filter((r) => r.status === 'pending').length);
+      } else {
+        const res = await adminFetch('/api/admin/edit-requests').catch(() => null);
+        if (res?.ok) {
+          const body = await res.json().catch(() => null);
+          const list = (body?.requests ?? []) as { status?: string }[];
+          setPendingCorrections(list.filter((r) => r.status === 'pending').length);
+        }
+      }
+    } catch {}
   }, []);
 
   const reload = useCallback(async () => {
@@ -81,5 +105,5 @@ export function AdminProvider({ children, onToast }: { children: React.ReactNode
     );
   }
 
-  return <AdminCtx.Provider value={{ admin, orders, pricing, flags, error, reload, toast: onToast }}>{children}</AdminCtx.Provider>;
+  return <AdminCtx.Provider value={{ admin, orders, pricing, flags, pendingCorrections, error, reload, toast: onToast }}>{children}</AdminCtx.Provider>;
 }

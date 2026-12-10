@@ -20,6 +20,7 @@ The BMSCE IEEE Student Branch requires a unified digital presence to drive and m
    - Server-validated checkout intent and dynamic client-side UPI QR code generation (`/membership/checkout`).
    - Private payment screenshot proof upload and UTR reference submission.
    - Member self-service portal (`/account`) with real-time status tracking, receipt verification, and interactive resubmission for rejected orders.
+   - Locked profile records with admin-reviewed correction requests (`/admin/corrections`) for identity and contact details.
 3. **Executive Admin Management Suite**:
    - Orders verification dashboard (`/admin/orders`) with payment proof inspection via secure signed URLs.
    - Decoupled receipt email workflow: approve applications immediately, and dispatch official receipts on-demand.
@@ -65,6 +66,7 @@ The BMSCE IEEE Student Branch requires a unified digital presence to drive and m
    - Status tracker with 3-step progress (`Submitted`, `Under review: Usually 2–3 working days`, `Verified member`).
    - Payment persistence: Users with completed payments (`bmsce_paid=1` cookie or active order record) navigating to `/membership/register` or clicking the browser back button are automatically redirected to `/account`.
    - Interactive resubmission modal (`/api/checkout/resubmit`) allowing rejected applicants to re-upload proof and correct UTR without losing order continuity.
+   - Profile correction requests for name, USN, department, year of study, phone, and IEEE member ID. Protected profile fields lock after the initial save and require privileged admin approval.
 
 ### 3.2 Executive Admin Management Suite
 1. **Orders Dashboard (`/admin/orders`)**:
@@ -87,6 +89,9 @@ The BMSCE IEEE Student Branch requires a unified digital presence to drive and m
    - Configure branch treasurer credentials (name, role, phone, signature) rendered on PDF receipts.
 5. **Sitewide Announcement Banner (`/admin/announcement`)**:
    - Toggle banner visibility, edit copy and target URL with protocol sanitization.
+6. **Profile Correction Review (`/admin/corrections`)**:
+   - Approve or reject one pending request per profile field.
+   - Approved changes are applied atomically and recorded in the audit log.
 
 ---
 
@@ -104,6 +109,8 @@ Public Web Routes:
 ├── /login                             (Member Portal Sign In)
 ├── /login/reset                       (Password Reset Request)
 ├── /account                           (Member Portal: Digital Card, Status, Resubmission)
+├── /desk-qr                           (Registration-desk UPI QR)
+├── /ieeextreme/register              (Registrations-closed notice)
 ├── /privacy                           (Official Privacy Policy)
 ├── /terms                             (Terms of Service & Code of Ethics)
 └── /refund                            (Dues Refund & Rejection Policy)
@@ -114,6 +121,7 @@ Executive Admin Routes:
 ├── /admin/orders                      (Orders Verification & Ledger)
 ├── /admin/announcement                (Sitewide Announcement Banner Editor)
 ├── /admin/team                        (Executive Whitelist & Role Management)
+├── /admin/corrections                 (Profile Correction Review)
 └── /admin/settings                    (Drive, Fee, UPI & Treasurer Settings)
 
 Server API Endpoints:
@@ -126,6 +134,8 @@ Server API Endpoints:
 ├── /api/admin/manual-receipt          (POST: Issue manual receipt for offline dues)
 ├── /api/admin/announcement            (PATCH: Update global announcement banner)
 ├── /api/admin/settings                (PATCH: Update drive settings and treasurer profile)
+├── /api/profile/edit-requests         (GET/POST: Member correction requests)
+├── /api/admin/edit-requests           (GET/POST: Admin correction review)
 └── /api/admin/team                    (POST/DELETE: Manage executive whitelist)
 ```
 

@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import NetworkCanvas from '@/components/site/NetworkCanvas';
-import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
+import { useSession } from '@/lib/useSession';
+import { hasUserSubmittedPayment } from '@/lib/auth';
 
 const WORDS = ['build', 'lead', 'compete', 'publish', 'mentor', 'belong'];
 
@@ -62,7 +63,9 @@ function RotatingWord() {
 }
 
 export default function Hero() {
-  const [driveOpen, setDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+  const [driveOpen, setDriveOpen] = useState(false);
+  const { user } = useSession();
+  const [hasSubmitted, setHasSubmitted] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -75,6 +78,15 @@ export default function Hero() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    hasUserSubmittedPayment().then((paid) => { if (alive) setHasSubmitted(paid); }).catch(() => {});
+    return () => { alive = false; };
+  }, [user]);
+  // Signed-out visitors never see the submitted label.
+  const showSubmitted = Boolean(user) && hasSubmitted;
 
   return (
     <section className="relative -mt-16 overflow-hidden pt-16 lg:-mt-[76px] lg:pt-[76px]">
@@ -109,36 +121,7 @@ export default function Hero() {
             </div>
           </motion.div>
 
-          {/* Archived: Membership Status (restore after IEEE Week)
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <div
-              className="inline-flex items-center gap-2.5 rounded-full bg-white/80 py-1.5 pr-4 pl-1.5 text-sm text-ink-soft shadow-sm ring-1 ring-ink/5 backdrop-blur"
-              aria-label={driveOpen ? 'Membership drive 2026 is live' : 'Membership drive 2026 is closed'}
-            >
-              {driveOpen ? (
-                <>
-                  <span className="relative flex h-6 items-center rounded-full bg-emerald-500 px-2.5 text-xs font-semibold text-white">
-                    Live
-                  </span>
-
-                  Membership drive 2026
-                </>
-              ) : (
-                <>
-                  <span className="relative flex h-6 items-center rounded-full bg-gray-500 px-2.5 text-xs font-semibold text-white">
-                    Closed
-                  </span>
-
-                  Membership drive 2026
-                </>
-              )}
-            </div>
-          </motion.div>
-          */}
+          {/* Membership status badge removed — drive state is shown via the CTA below instead. */}
 
           {/* Main Heading */}
           <motion.h1
@@ -196,22 +179,42 @@ export default function Hero() {
             }}
             className="mx-auto mt-9 flex max-w-sm flex-col justify-center gap-3 sm:max-w-none sm:flex-row"
           >
-            {driveOpen ? (
+            {user ? (
+              <Link href="/account" className="btn btn-primary btn-lg">
+                {showSubmitted ? 'Open my portal' : driveOpen ? 'Continue registration' : 'Open my portal'} <ArrowRight className="h-4 w-4" />
+              </Link>
+            ) : driveOpen ? (
               <Link href="/membership/register" className="btn btn-primary btn-lg">
                 Become a member <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
               <Link href="/ieee-week" className="btn btn-primary btn-lg">
-                <Sparkles className="h-4 w-4" /> IEEE Week
+                <Sparkles className="h-4 w-4" /> Explore IEEE Week
               </Link>
             )}
 
-            <Link
-              href="/#chapters"
-              className="btn btn-ghost btn-lg bg-white/50 backdrop-blur"
-            >
-              Explore chapters
-            </Link>
+            {user ? (
+              <Link
+                href="/ieee-week"
+                className="btn btn-ghost btn-lg bg-white/50 backdrop-blur"
+              >
+                Explore IEEE Week
+              </Link>
+            ) : driveOpen ? (
+              <Link
+                href="/membership#pricing"
+                className="btn btn-ghost btn-lg bg-white/50 backdrop-blur"
+              >
+                See pricing
+              </Link>
+            ) : (
+              <Link
+                href="/membership/register"
+                className="btn btn-ghost btn-lg bg-white/50 backdrop-blur"
+              >
+                Create account
+              </Link>
+            )}
           </motion.div>
 
         </div>

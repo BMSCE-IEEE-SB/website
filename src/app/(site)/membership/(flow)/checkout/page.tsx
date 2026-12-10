@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowLeft, Check, Copy, Download, Smartphone } from 'lucide-react';
 import { isDemoMode, supabase } from '@/lib/supabase';
 import { getCurrentUser, hasPaidCookie, hasUserSubmittedPayment, markPaymentSubmitted, saveLocalOrder, type SessionUser } from '@/lib/auth';
-import { clearCart, getOrCreateOrderRef, readCart, type CartChapter } from '@/lib/cart';
+import { clearCart, clearIntentQuote, getOrCreateOrderRef, readCart, readIntentQuote, saveIntentQuote, type CartChapter } from '@/lib/cart';
 import { FALLBACK_PAYEE, loadPayee, programOf, PROGRAM_LABELS, type Program } from '@/lib/pricing';
 import { Alert, Field, FileDrop, Input, PageLoader, Spinner } from '@/components/ui/form';
 import DemoNotice from '@/components/membership/DemoNotice';
@@ -15,22 +15,24 @@ import { errorMessage, imageToDataUrl, validateScreenshot } from '@/lib/utils';
 
 
 function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   return (
     <button
       type="button"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
-        } catch {}
+          setState('copied');
+        } catch {
+          setState('failed');
+        }
+        setTimeout(() => setState('idle'), 2200);
       }}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:bg-sky-50"
+      className="inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:bg-sky-50"
       aria-label={`Copy ${label}`}
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? 'Copied' : 'Copy'}
+      {state === 'copied' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+      {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed — long-press to copy' : 'Copy'}
     </button>
   );
 }
@@ -47,6 +49,10 @@ export default function CheckoutPage() {
   const [checkoutIntentId, setCheckoutIntentId] = useState('');
   const [vpa, setVpa] = useState(FALLBACK_PAYEE.vpa);
   const [payee, setPayee] = useState(FALLBACK_PAYEE.name);
+  const [treasurerPhone, setTreasurerPhone] = useState(FALLBACK_PAYEE.phone ?? '');
+  const [quoteStale, setQuoteStale] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const aliveRef = useRef(true);
   const [isLoading, setIsLoading] = useState(true);
 
   const [file, setFile] = useState<File | null>(null);
@@ -58,6 +64,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     let alive = true;
+    aliveRef.current = true;
 
     // If back button or direct navigation occurred after paying, redirect to /account
     if (hasPaidCookie()) {
@@ -104,29 +111,60 @@ export default function CheckoutPage() {
         if (alive) {
           setVpa(p.vpa);
           setPayee(p.name);
+          setTreasurerPhone(p.phone ?? '');
         }
       } else {
         if (!cart.tshirtSize || !cart.chapters.every((chapter) => /^[0-9a-f-]{36}$/i.test(chapter.id))) {
           router.replace('/membership/chapters');
           return;
         }
-        const { data: session } = await supabase.auth.getSession();
-        const response = await fetch('/api/checkout/intent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
-          body: JSON.stringify({ chapterIds: cart.chapters.map((chapter) => chapter.id) }),
-          cache: 'no-store',
-        });
-        const quote = await response.json().catch(() => null);
-        if (!response.ok || !quote) throw new Error(quote?.error || 'Checkout could not be started.');
-        if (!alive) return;
-        setCheckoutIntentId(quote.id);
-        setChapters(quote.chapters);
-        setBaseFee(Number(quote.base_fee));
-        setProgram(programOf(quote.program));
-        setOrderRef(quote.order_reference);
-        setVpa(quote.payee_vpa);
-        setPayee(quote.payee_name);
+        // Reuse the saved server quote across reloads (same intent/order
+        // reference) unless the chapter/T-shirt selection changed.
+        const fingerprint = `${cart.chapters.map((c) => c.id).sort().join(',')}|${cart.tshirtSize || ''}`;
+        const saved = readIntentQuote();
+        if (saved && saved.fingerprint === fingerprint) {
+          if (!alive) return;
+          setCheckoutIntentId(saved.intentId);
+          setChapters(saved.chapters);
+          setBaseFee(saved.baseFee);
+          setProgram(programOf(saved.program));
+          setOrderRef(saved.orderRef);
+          setVpa(saved.payeeVpa);
+          setPayee(saved.payeeName);
+          // The saved quote has no phone — fetch the current one so an admin
+          // phone change shows immediately.
+          loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
+        } else {
+          const { data: session } = await supabase.auth.getSession();
+          const response = await fetch('/api/checkout/intent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
+            body: JSON.stringify({ chapterIds: cart.chapters.map((chapter) => chapter.id) }),
+            cache: 'no-store',
+          });
+          const quote = await response.json().catch(() => null);
+          if (!response.ok || !quote) throw new Error(quote?.error || 'Checkout could not be started.');
+          if (!alive) return;
+          setCheckoutIntentId(quote.id);
+          setChapters(quote.chapters);
+          setBaseFee(Number(quote.base_fee));
+          setProgram(programOf(quote.program));
+          setOrderRef(quote.order_reference);
+          setVpa(quote.payee_vpa);
+          setPayee(quote.payee_name);
+          loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
+          saveIntentQuote({
+            fingerprint,
+            intentId: quote.id,
+            chapters: quote.chapters,
+            baseFee: Number(quote.base_fee),
+            program: quote.program,
+            orderRef: quote.order_reference,
+            payeeVpa: quote.payee_vpa,
+            payeeName: quote.payee_name,
+            savedAt: Date.now(),
+          });
+        }
       }
       if (alive) setIsLoading(false);
     } catch (err) {
@@ -138,9 +176,55 @@ export default function CheckoutPage() {
     })();
     return () => {
       alive = false;
+      aliveRef.current = false;
       window.removeEventListener('pageshow', onPageShow);
     };
   }, [router, demo]);
+
+  // Mint a fresh server quote in place (same chapters + T-shirt). Used when
+  // the saved quote turned out expired/consumed, so the student never has to
+  // reload manually.
+  const refreshQuote = useCallback(async () => {
+    setRefreshing(true);
+    setQuoteStale(false);
+    setError('');
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const response = await fetch('/api/checkout/intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
+        body: JSON.stringify({ chapterIds: chapters.map((chapter) => chapter.id) }),
+        cache: 'no-store',
+      });
+      const quote = await response.json().catch(() => null);
+      if (!response.ok || !quote) throw new Error(quote?.error || 'Your price quote could not be refreshed.');
+      if (!aliveRef.current) return;
+      setCheckoutIntentId(quote.id);
+      setChapters(quote.chapters);
+      setBaseFee(Number(quote.base_fee));
+      setProgram(programOf(quote.program));
+      setOrderRef(quote.order_reference);
+      setVpa(quote.payee_vpa);
+      setPayee(quote.payee_name);
+      loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
+      saveIntentQuote({
+        fingerprint: `${quote.chapters.map((c: CartChapter) => c.id).sort().join(',')}|${tshirtSize || ''}`,
+        intentId: quote.id,
+        chapters: quote.chapters,
+        baseFee: Number(quote.base_fee),
+        program: quote.program,
+        orderRef: quote.order_reference,
+        payeeVpa: quote.payee_vpa,
+        payeeName: quote.payee_name,
+        savedAt: Date.now(),
+      });
+      setError('');
+    } catch (err) {
+      if (aliveRef.current) setError(errorMessage(err, 'Your price quote could not be refreshed. Try again.'));
+    } finally {
+      if (aliveRef.current) setRefreshing(false);
+    }
+  }, [chapters, tshirtSize]);
 
   const total = baseFee + chapters.reduce((s, c) => s + Number(c.price), 0);
   const upiLink = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payee)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderRef)}`;
@@ -222,7 +306,14 @@ export default function CheckoutPage() {
             body: form,
           });
           const uploaded = await upload.json().catch(() => null);
-          if (!upload.ok || !uploaded?.path) throw new Error(uploaded?.error || 'Payment proof could not be uploaded.');
+          if (!upload.ok || !uploaded?.path) {
+            const msg = uploaded?.error || 'Payment proof could not be uploaded.';
+            if (/expired/i.test(msg)) {
+              clearIntentQuote();
+              setQuoteStale(true);
+            }
+            throw new Error(msg);
+          }
           proofPath = uploaded.path;
         }
 
@@ -232,7 +323,16 @@ export default function CheckoutPage() {
           body: JSON.stringify({ intentId: checkoutIntentId, proofPath, utr: cleanUtr, tshirtSize, paymentMethod }),
         });
         const result = await submit.json().catch(() => null);
-        if (!submit.ok) throw new Error(result?.error || 'Your application could not be submitted.');
+        if (!submit.ok) {
+          const msg = result?.error || 'Your application could not be submitted.';
+          // Only flag the quote as stale when the error indicates expiration or
+          // a failed/consumed quote — never on duplicate UTR or bad input.
+          if (/expired|not be submitted/i.test(msg)) {
+            clearIntentQuote();
+            setQuoteStale(true);
+          }
+          throw new Error(msg);
+        }
       }
       markPaymentSubmitted();
       clearCart();
@@ -273,12 +373,23 @@ export default function CheckoutPage() {
 
       {loadError && (
         <Alert tone="error" className="mt-6">
-          {loadError}
+          {loadError}{' '}
+          <button type="button" onClick={() => window.location.reload()} className="font-semibold underline underline-offset-2">Retry</button>
           {loadError.toLowerCase().includes('closed') ? (
             <Link href="/ieee-week" className="ml-2 font-semibold underline">Explore IEEE Week</Link>
           ) : (
             <Link href="/membership/chapters" className="ml-2 underline">Return to chapter selection</Link>
           )}
+        </Alert>
+      )}
+
+      {quoteStale && !demo && (
+        <Alert tone="error" className="mt-6">
+          Your price quote expired or was already used, so this submission didn&apos;t go through.{' '}
+          <button type="button" onClick={refreshQuote} disabled={refreshing} className="font-semibold underline underline-offset-2 disabled:opacity-60">
+            {refreshing ? 'Refreshing…' : 'Refresh my price quote'}
+          </button>{' '}
+          — your chapters and T-shirt stay the same; the amount and QR update if fees changed.
         </Alert>
       )}
 
@@ -328,18 +439,20 @@ export default function CheckoutPage() {
                   <CopyButton value={vpa} label="UPI ID" />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-line">
-                  <div className="min-w-0">
-                    <span className="block text-[11px] font-medium text-muted">UPI / Phone Number</span>
-                    <a
-                      href="tel:+916385525264"
-                      className="font-mono text-sm font-bold text-ink hover:text-brand-navy"
-                    >
-                      6385525264
-                    </a>
+                {treasurerPhone && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-line">
+                    <div className="min-w-0">
+                      <span className="block text-[11px] font-medium text-muted">UPI / Phone Number</span>
+                      <a
+                        href={`tel:+91${treasurerPhone.replace(/\D/g, '').slice(-10)}`}
+                        className="font-mono text-sm font-bold text-ink hover:text-brand-navy"
+                      >
+                        {treasurerPhone}
+                      </a>
+                    </div>
+                    <CopyButton value={treasurerPhone} label="phone number" />
                   </div>
-                  <CopyButton value="6385525264" label="phone number" />
-                </div>
+                )}
               </div>
 
               <p className="mt-2.5 text-[11px] text-muted">
@@ -371,13 +484,15 @@ export default function CheckoutPage() {
                     <CopyButton value={vpa} label="UPI ID" />
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <dt className="text-muted">Phone Number</dt>
-                  <dd className="flex items-center gap-1 font-mono text-[13px] font-medium text-ink">
-                    <a href="tel:+916385525264" className="hover:text-brand-navy">6385525264</a>
-                    <CopyButton value="6385525264" label="phone number" />
-                  </dd>
-                </div>
+                {treasurerPhone && (
+                  <div className="flex items-center justify-between gap-3 py-3">
+                    <dt className="text-muted">Phone Number</dt>
+                    <dd className="flex items-center gap-1 font-mono text-[13px] font-medium text-ink">
+                      <a href={`tel:+91${treasurerPhone.replace(/\D/g, '').slice(-10)}`} className="hover:text-brand-navy">{treasurerPhone}</a>
+                      <CopyButton value={treasurerPhone} label="phone number" />
+                    </dd>
+                  </div>
+                )}
               </>
             )}
             <div className="flex items-center justify-between gap-3 py-3">

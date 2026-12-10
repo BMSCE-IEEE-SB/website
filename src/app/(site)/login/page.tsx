@@ -12,17 +12,17 @@ import AuthShell from '@/components/membership/AuthShell';
 import PasswordField from '@/components/membership/PasswordField';
 import DemoNotice from '@/components/membership/DemoNotice';
 import { errorMessage } from '@/lib/utils';
-import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
-const perks = ['Track your application status', 'View your membership details & receipts', 'Add chapters any time'];
+const perksOpen = ['Track your application status', 'View your membership details & receipts', 'Add chapters any time'];
+const perksClosed = ['Track your application status', 'View your membership details & receipts', 'Register for IEEE Week events'];
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const demo = isDemoMode();
   const { user } = useSession();
-  const [driveOpen, setDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+  const [driveOpen, setDriveOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -100,6 +100,7 @@ function LoginForm() {
     else setInfo(`If an account exists for ${clean}, a reset link is on its way. Check spam/promotions if you do not see it within a few minutes.`);
   }
 
+  const perks = driveOpen ? perksOpen : perksClosed;
   const top = (
     <ul className="space-y-3">
       {perks.map((p, i) => (
@@ -136,7 +137,7 @@ function LoginForm() {
             {driveOpen ? (
               <>
                 New here?{' '}
-                <Link href="/membership" className="font-semibold text-brand-orange hover:underline">Become a member</Link>
+                <Link href="/membership/register" className="font-semibold text-brand-orange hover:underline">Become a member</Link>
               </>
             ) : (
               <>

@@ -21,11 +21,11 @@ export default function Join() {
                 Join BMSCE IEEE to connect with a global community of innovators, work on real-world projects, and accelerate your engineering journey.
               </p>
               <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-                <Link href="/membership" className="btn btn-lg bg-ink text-white hover:-translate-y-0.5 hover:bg-night">
-                  See plans & join <ArrowRight className="h-4 w-4" />
+                <Link href="/membership/register" className="btn btn-lg bg-ink text-white hover:-translate-y-0.5 hover:bg-night">
+                  Become a member <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link href="/login" className="btn btn-outline-light btn-lg">
-                  I&apos;m already a member
+                <Link href="/membership#pricing" className="btn btn-outline-light btn-lg">
+                  See pricing
                 </Link>
               </div>
             </Reveal>

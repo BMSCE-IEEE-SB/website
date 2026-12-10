@@ -6,7 +6,7 @@ For student executive committee members, branch chairs, treasurers, and voluntee
 
 ## 🧭 Admin Portal Architecture
 
-The administrative portal features a unified sidebar navigation shell (responsive bottom tab bar on mobile devices) organizing all administrative operations into eight dedicated modules:
+The administrative portal features a unified sidebar navigation shell (responsive bottom tab bar on mobile devices) organizing all administrative operations into dedicated modules:
 
 1. **Overview (`/admin`)**: Real-time financial metrics, pending queue age, verification trends, priority attention items, and interactive SVG charts with data table views.
 2. **Applications (`/admin/orders`)**: Financial ledger for reviewing payment proofs, fraud warning flags (duplicate UTR, amount mismatch, repeat USN), sliding inspection drawer, keyboard shortcuts, bulk verification/rejection, and on-demand official PDF receipts.
@@ -15,7 +15,8 @@ The administrative portal features a unified sidebar navigation shell (responsiv
 5. **Sitewide Announcement (`/admin/announcement`)**: Toggle and edit the global alert banner with live preview and safe URL validation.
 6. **Executive Team Access (`/admin/team`)**: Role-based access control whitelist (`admin_whitelist`) to grant or revoke administrative privileges with automatic database trigger synchronization.
 7. **Fees & Payment (`/admin/settings`)**: Configure membership drive status (`is_drive_open`), base membership fee, chapter add-ons, UPI VPA, payee name with live QR tester, and treasurer credentials printed on receipts.
-8. **Activity Log (`/admin/activity`)**: Searchable, exportable audit trail recording every administrative verification, rejection, private note, settings change, and whitelist update.
+8. **Profile Corrections (`/admin/corrections`)**: Review member-requested profile changes and approve or reject them atomically.
+9. **Activity Log (`/admin/activity`)**: Searchable, exportable audit trail recording every administrative verification, rejection, private note, settings change, and whitelist update.
 
 ---
 
@@ -238,7 +239,7 @@ Configure the financial parameters and operational state of the membership drive
 1. **Drive Status (`is_drive_open`)**:
    - **Active / Open (Registrations accepted)**: Front-end hero, navigation, and footer CTAs prominently display "Become a member" and guide visitors through the registration flow. Students can submit new membership applications.
    - **Closed (Public message shown)**: Front-end CTAs dynamically redirect focus to IEEEXtreme 20.0 (`/ieeextreme`). Any student visiting `/membership/register`, `/membership/profile`, or `/membership/chapters` is presented with an official "Membership drive has ended / Applications Closed" banner with one-click links to the Member Portal and IEEEXtreme 20.0, blocking new application submissions.
-   - Status updates are reflected immediately across the entire site without needing a redeployment.
+   - **Treasurer/Chair gate**: Opening the drive (`closed → open`) is restricted to admins with the `treasurer` or `chair` role (enforced in the settings UI, `PUT /api/admin/settings`, and the `guard_drive_open` database trigger). Any privileged admin can close it or edit fees and payee details.
 2. **Base Membership Fee (₹)**: Mandatory branch membership fee.
 3. **Chapter Add-ons (₹)**: Individual dues for CS, PES, PELS/IES, WIE, and SSIT.
 4. **Branch UPI ID & Payee Name**: Configure the branch VPA (e.g. `bmsceieee@okhdfcbank`) and registered account title.
@@ -246,6 +247,20 @@ Configure the financial parameters and operational state of the membership drive
 6. **Treasurer Credentials**:
    - Full Name, Designation, and Contact Phone.
    - Printed automatically on all generated official PDF receipts and invoices.
+
+---
+
+## ✏️ Profile Corrections (`/admin/corrections`)
+
+Members' profiles are locked after the initial save. Protected fields must be changed through a reviewable correction request:
+
+1. The member opens `/account`, selects **Request a correction**, chooses an allowed field, enters the correct value, and explains why it is needed.
+2. The member may have only one pending request per field.
+3. Privileged administrators open `/admin/corrections` to review pending requests.
+4. **Approve** applies the validated value directly to the member profile and writes an audit entry.
+5. **Reject** keeps the member profile unchanged and requires a note explaining the decision.
+
+The `profile_edit_requests` table and atomic decision RPC enforce this workflow in live mode. Ordinary members cannot bypass it by editing the `profiles` table directly.
 
 ---
 

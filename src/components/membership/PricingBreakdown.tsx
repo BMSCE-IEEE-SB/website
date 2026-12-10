@@ -9,7 +9,7 @@ import Reveal from '@/components/site/Reveal';
 import { loadPricing, programBaseFee, programChapterPrice, PROGRAM_LABELS, type Pricing, type Program } from '@/lib/pricing';
 import { useSession } from '@/lib/useSession';
 import { cn } from '@/lib/utils';
-import { MEMBERSHIP_DRIVE_OPEN, MEMBERSHIP_DRIVE_YEAR } from '@/config/membership';
+import { MEMBERSHIP_DRIVE_YEAR } from '@/config/membership';
 
 export default function PricingBreakdown() {
   const { user } = useSession();
@@ -28,7 +28,7 @@ export default function PricingBreakdown() {
   const min = paidPrices.length ? Math.min(...paidPrices) : 0;
   const max = paidPrices.length ? Math.max(...paidPrices) : 0;
   const baseFee = pricing ? programBaseFee(pricing, program) : undefined;
-  const isDriveOpen = pricing?.isDriveOpen ?? MEMBERSHIP_DRIVE_OPEN;
+  const isDriveOpen = pricing?.isDriveOpen ?? false;
 
   return (
     <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
@@ -64,7 +64,17 @@ export default function PricingBreakdown() {
               {user ? 'Continue registration' : 'Start registration'} <ArrowRight className="h-4 w-4" />
             </Link>
           ) : (
-            <p className="text-sm text-muted">{MEMBERSHIP_DRIVE_YEAR} membership drive has ended.</p>
+            <>
+              <p className="text-sm text-muted">
+                {pricing?.driveYear ?? MEMBERSHIP_DRIVE_YEAR} membership has closed. You can still create a free account and register for IEEE Week events.
+              </p>
+              <Link href="/ieee-week" className="btn btn-primary btn-lg">
+                Explore IEEE Week <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link href="/membership/register" className="btn btn-ghost btn-lg bg-white/60">
+                Create account
+              </Link>
+            </>
           )}
           <Link href="/login" className="btn btn-ghost btn-lg bg-white/60">
             Sign in to Member Portal

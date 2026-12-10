@@ -18,12 +18,29 @@ export async function POST(request: Request) {
   if (orderError || !order || !proof.startsWith(`${user.id}/${order.order_reference}-R`)) return jsonError('This application cannot accept a new proof.', 409);
   const { data: signed, error: signedError } = await client.storage.from('public-assets').createSignedUrl(proof, 30);
   if (signedError || !signed?.signedUrl) return jsonError('Payment proof could not be found. Upload it again.', 400);
+  // Reject UTRs already attached to another live application.
+  if (utr) {
+    const { data: dup } = await client.from('orders')
+      .select('id')
+      .eq('utr_reference', utr)
+      .neq('id', body.orderId)
+      .in('status', ['pending', 'verified'])
+      .limit(1);
+    if (dup && dup.length > 0) {
+      return jsonError('This UPI reference has already been used for another application.', 409);
+    }
+  }
   const { error } = await client.rpc('resubmit_rejected_order', {
     p_user_id: user.id,
     p_order_id: body.orderId,
     p_proof_path: proof,
     p_utr: utr,
   });
-  if (error) return jsonError('Your proof could not be resubmitted. Please try again.', 409);
+  if (error) {
+    if ((error as { code?: string }).code === '23505' || /already been used/i.test(error.message ?? '')) {
+      return jsonError('This UPI reference has already been used for another application.', 409);
+    }
+    return jsonError('Your proof could not be resubmitted. Please try again.', 409);
+  }
   return Response.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
 }

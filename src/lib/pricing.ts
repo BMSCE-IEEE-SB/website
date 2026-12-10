@@ -3,8 +3,8 @@ import type { CartChapter } from './cart';
 import { isDemoMode, supabase } from './supabase';
 
 export type ChapterPricing = CartChapter & { pgPrice: number };
-export type Pricing = { baseFee: number; pgBaseFee: number; isDriveOpen?: boolean; chapters: ChapterPricing[] };
-export type Payee = { vpa: string; name: string };
+export type Pricing = { baseFee: number; pgBaseFee: number; isDriveOpen?: boolean; driveYear?: number; chapters: ChapterPricing[] };
+export type Payee = { vpa: string; name: string; phone?: string };
 
 /** Registration program. Each program has its own base fee and chapter prices, set in admin settings. */
 export type Program = 'UG' | 'PG';
@@ -33,7 +33,7 @@ export function resolveProgramPricing(pricing: Pricing, program?: string | null)
   };
 }
 
-export const FALLBACK_PAYEE: Payee = { vpa: 'neharamiah2006@oksbi', name: 'Neha R' };
+export const FALLBACK_PAYEE: Payee = { vpa: 'neharamiah2006@oksbi', name: 'Neha R', phone: '6385525264' };
 
 /** Demo-mode settings saved from /admin/settings. */
 export type DemoSettings = {
@@ -41,6 +41,8 @@ export type DemoSettings = {
   pgBaseFee: number;
   vpa: string;
   payeeName: string;
+  treasurerPhone?: string;
+  driveYear?: number;
   isDriveOpen?: boolean;
   prices: Record<string, number>;
   pgPrices: Record<string, number>;
@@ -57,7 +59,12 @@ export function readDemoSettings(): DemoSettings | null {
   }
 }
 
-/** Check whether the membership drive is currently open (dynamic from Supabase/demo). */
+/**
+ * Check whether the membership drive is currently open.
+ * The database row (`membership_config.is_drive_open`, toggled in
+ * Admin → Fees & settings) is the single source of truth; demo mode uses the
+ * demo setting instead. Fails closed (false) on any error or missing row.
+ */
 export async function loadDriveStatus(): Promise<boolean> {
   if (isDemoMode()) {
     const demo = readDemoSettings();
@@ -73,6 +80,27 @@ export async function loadDriveStatus(): Promise<boolean> {
     return Boolean(data.is_drive_open);
   } catch {
     return false;
+  }
+}
+
+/** Drive year shown in "drive has ended" copy. Single source: the admin
+ *  settings field (`membership_config.drive_year`); demo uses the demo
+ *  setting. Falls back to the current calendar year on any error. */
+export async function loadDriveYear(): Promise<number> {
+  if (isDemoMode()) {
+    const demo = readDemoSettings();
+    return demo?.driveYear ?? new Date().getFullYear();
+  }
+  try {
+    const { data, error } = await supabase
+      .from('membership_config')
+      .select('drive_year')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error || !data?.drive_year) return new Date().getFullYear();
+    return Number(data.drive_year);
+  } catch {
+    return new Date().getFullYear();
   }
 }
 
@@ -93,6 +121,7 @@ export async function loadPricing(): Promise<Pricing> {
       baseFee: o?.baseFee ?? FALLBACK_BASE_FEE,
       pgBaseFee: o?.pgBaseFee ?? FALLBACK_PG_BASE_FEE,
       isDriveOpen: o?.isDriveOpen ?? false,
+      driveYear: o?.driveYear ?? new Date().getFullYear(),
       chapters: FALLBACK_CART_CHAPTERS.map((c) => ({
         ...c,
         price: o?.prices[c.id] ?? c.price,
@@ -102,7 +131,7 @@ export async function loadPricing(): Promise<Pricing> {
   }
   const [chaptersRes, configRes] = await Promise.all([
     supabase.from('chapters').select('id, name, code, price, pg_price').eq('is_active', true).order('display_order'),
-    supabase.from('membership_config').select('base_fee, pg_base_fee, is_drive_open').eq('id', 1).maybeSingle(),
+    supabase.from('membership_config').select('base_fee, pg_base_fee, is_drive_open, drive_year').eq('id', 1).maybeSingle(),
   ]);
   if (chaptersRes.error || configRes.error || !configRes.data) {
     throw new Error('Membership pricing is not available right now. Please try again later or contact the branch.');
@@ -119,17 +148,18 @@ export async function loadPricing(): Promise<Pricing> {
   return {
     baseFee: Number(configRes.data.base_fee),
     pgBaseFee: Number(configRes.data.pg_base_fee ?? configRes.data.base_fee),
-    isDriveOpen: configRes.data.is_drive_open ?? false,
+    isDriveOpen: Boolean(configRes.data.is_drive_open),
+    driveYear: configRes.data.drive_year ? Number(configRes.data.drive_year) : new Date().getFullYear(),
     chapters: list,
   };
 }
 
-/** Who students pay: the UPI ID and payee name shown at checkout. */
+/** Who students pay: the UPI ID, payee name, and treasurer contact phone shown at checkout. */
 export async function loadPayee(): Promise<Payee> {
   if (isDemoMode()) {
     const o = readDemoSettings();
-    return { vpa: o?.vpa || FALLBACK_PAYEE.vpa, name: o?.payeeName || FALLBACK_PAYEE.name };
+    return { vpa: o?.vpa || FALLBACK_PAYEE.vpa, name: o?.payeeName || FALLBACK_PAYEE.name, phone: o?.treasurerPhone || FALLBACK_PAYEE.phone };
   }
-  const { data } = await supabase.from('membership_config').select('payee_vpa, payee_name').eq('id', 1).maybeSingle();
-  return { vpa: data?.payee_vpa || FALLBACK_PAYEE.vpa, name: data?.payee_name || FALLBACK_PAYEE.name };
+  const { data } = await supabase.from('membership_config').select('payee_vpa, payee_name, treasurer_phone').eq('id', 1).maybeSingle();
+  return { vpa: data?.payee_vpa || FALLBACK_PAYEE.vpa, name: data?.payee_name || FALLBACK_PAYEE.name, phone: data?.treasurer_phone || FALLBACK_PAYEE.phone };
 }

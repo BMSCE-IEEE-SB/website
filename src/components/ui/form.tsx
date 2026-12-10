@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useRef } from 'react';
+import type { InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes } from 'react';
 import { CircleAlert, CircleCheck, Info, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +22,18 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const uid = useId().replace(/:/g, '');
+  const hintId = hint ? `${htmlFor}-hint-${uid}` : undefined;
+  // Wire the hint to the wrapped control for screen readers without
+  // changing any call sites: clone the single child and add
+  // aria-describedby (merged with any existing value).
+  const child = Children.count(children) === 1 && isValidElement(children) && hintId
+    ? (() => {
+        const el = children as ReactElement<Record<string, unknown>>;
+        const existing = (el.props['aria-describedby'] as string | undefined)?.trim();
+        return cloneElement(el, { 'aria-describedby': existing ? `${existing} ${hintId}` : hintId } as Partial<Record<string, unknown>>);
+      })()
+    : children;
   return (
     <div className={className}>
       <label htmlFor={htmlFor} className="field-label">
@@ -29,8 +41,8 @@ export function Field({
         {required && <span className="ml-0.5 text-brand-orange">*</span>}
         {optional && <span className="ml-1.5 text-xs font-normal text-muted">Optional</span>}
       </label>
-      {children}
-      {hint && <p className="field-hint">{hint}</p>}
+      {child}
+      {hint && <p id={hintId} className="field-hint">{hint}</p>}
     </div>
   );
 }
@@ -81,14 +93,36 @@ export function PageLoader() {
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key !== 'Tab') return;
+      // Simple focus trap: keep Tab cycling inside the panel.
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    // Move focus into the modal (first field, else the panel) and restore it on close.
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const firstField = panel?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea');
+    (firstField ?? panel)?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      previouslyFocused?.focus?.();
     };
   }, [onClose]);
 
@@ -100,10 +134,10 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       aria-label={title}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={cn('max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl sm:p-7', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}>
+      <div ref={panelRef} tabIndex={-1} className={cn('max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl outline-none sm:rounded-3xl sm:p-7', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <h3 className="text-lg font-bold text-ink">{title}</h3>
-          <button type="button" onClick={onClose} className="-m-1 rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink" aria-label="Close">
+          <button type="button" onClick={onClose} className="-m-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink" aria-label="Close">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
@@ -143,7 +177,7 @@ export function FileDrop({
     <label
       htmlFor={id}
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors',
+        'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-sky',
         file ? 'border-emerald-300 bg-emerald-50/50' : 'border-line bg-paper hover:border-brand-sky hover:bg-sky-50/40',
       )}
     >

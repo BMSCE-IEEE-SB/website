@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Hash, Phone, User } from 'lucide-react';
+import { ArrowRight, Hash, Lock, Phone, User } from 'lucide-react';
 import { isDemoMode, supabase } from '@/lib/supabase';
-import { getCurrentUser, getLocalProfile, hasPaidCookie, hasUserSubmittedPayment, saveLocalProfile, type SessionUser, type UserProfile } from '@/lib/auth';
+import { getCurrentUser, getLocalOrdersForUser, getLocalProfile, saveLocalProfile, type SessionUser, type UserProfile } from '@/lib/auth';
 import { Alert, Field, Input, PageLoader, Select, Spinner } from '@/components/ui/form';
 import DemoNotice from '@/components/membership/DemoNotice';
 import { errorMessage } from '@/lib/utils';
-import { departments, pgDepartments } from '@/data/site';
+import { departmentName, departments, pgDepartments } from '@/data/site';
 import { CART_KEYS } from '@/lib/cart';
 import { PROGRAM_LABELS, loadDriveStatus, type Program } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,13 @@ export default function ProfilePage() {
   const demo = isDemoMode();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [form, setForm] = useState<Form>(empty);
+  // Once a profile is saved it locks: members cannot edit it directly.
+  // Corrections go through an admin-approved request from the portal instead.
+  const [lockedProfile, setLockedProfile] = useState<UserProfile | null>(null);
+  // Whether the user already has a submitted order and whether the drive is
+  // open — decides if the locked view offers "Continue to chapters".
+  const [hasOrder, setHasOrder] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -39,33 +47,7 @@ export default function ProfilePage() {
   useEffect(() => {
     let alive = true;
 
-    if (hasPaidCookie()) {
-      router.replace('/account');
-      return;
-    }
-
-    const onPageShow = () => {
-      if (hasPaidCookie()) {
-        router.replace('/account');
-      }
-    };
-    window.addEventListener('pageshow', onPageShow);
-
     (async () => {
-      const open = await loadDriveStatus().catch(() => true);
-      if (!alive) return;
-      if (!open) {
-        router.replace('/membership/register');
-        return;
-      }
-
-      const paid = await hasUserSubmittedPayment();
-      if (!alive) return;
-      if (paid) {
-        router.replace('/account');
-        return;
-      }
-
       const active = await getCurrentUser().catch(() => null);
       if (!alive) return;
       if (!active) {
@@ -82,22 +64,38 @@ export default function ProfilePage() {
         existing = data;
       }
       if (alive && existing) {
-        setForm({
-          first_name: existing.first_name ?? '',
-          last_name: existing.last_name ?? '',
-          usn: existing.usn ?? '',
-          department: existing.department ?? '',
-          year_of_study: existing.year_of_study ?? '',
-          phone: existing.phone ?? '',
-          ieee_member_id: existing.ieee_member_id ?? '',
-          program: existing.program === 'PG' ? 'PG' : 'UG',
-        });
+        // Profile already saved: it is locked. Show it read-only instead of
+        // the form — even when the drive is closed, so members can always
+        // view (but not change) their details.
+        setLockedProfile(existing);
+        try {
+          const [orderFound, open] = await Promise.all([
+            demo
+              ? Promise.resolve(getLocalOrdersForUser(active.id).length > 0)
+              : supabase.from('orders').select('id').eq('user_id', active.id).limit(1).then((r) => Boolean(r.data?.length)),
+            loadDriveStatus().catch(() => false),
+          ]);
+          if (alive) {
+            setHasOrder(orderFound);
+            setDriveOpen(open);
+          }
+        } catch {}
+        if (alive) setIsLoading(false);
+        return;
+      }
+
+      // No saved profile yet: the editable first fill only exists while the
+      // drive is open (closed drive sends new users to plain account signup).
+      const open = await loadDriveStatus();
+      if (!alive) return;
+      if (!open) {
+        router.replace('/membership/register');
+        return;
       }
       if (alive) setIsLoading(false);
     })();
     return () => {
       alive = false;
-      window.removeEventListener('pageshow', onPageShow);
     };
   }, [router, demo]);
 
@@ -107,7 +105,7 @@ export default function ProfilePage() {
     setError('');
 
     const cleanDigits = (form.phone || '').replace(/\D/g, '');
-    if (!cleanDigits || cleanDigits.length < 10) {
+    if (cleanDigits.length !== 10) {
       setError('Please enter a valid 10-digit phone number.');
       return;
     }
@@ -146,6 +144,56 @@ export default function ProfilePage() {
   }
 
   if (isLoading) return <PageLoader />;
+
+  if (lockedProfile) {
+    const deptLabel = lockedProfile.department ? departmentName(lockedProfile.department) : '';
+    const rows: Array<[string, string | undefined]> = [
+      ['Name', [lockedProfile.first_name, lockedProfile.last_name].filter(Boolean).join(' ')],
+      ['USN', lockedProfile.usn],
+      ['Department', lockedProfile.department ? (deptLabel !== lockedProfile.department ? `${lockedProfile.department} — ${deptLabel}` : lockedProfile.department) : undefined],
+      ['Program', lockedProfile.program ? PROGRAM_LABELS[lockedProfile.program === 'PG' ? 'PG' : 'UG'] : undefined],
+      ['Year of study', lockedProfile.year_of_study],
+      ['Phone', lockedProfile.phone],
+      ['IEEE member ID', lockedProfile.ieee_member_id],
+    ];
+    return (
+      <div className="mx-auto max-w-2xl">
+        <div className="panel space-y-6 p-6 sm:p-10">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper text-brand-navy">
+              <Lock className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="text-2xl font-bold text-ink">Your details are locked</h1>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Once your profile is saved it can&apos;t be edited directly, so your membership record stays correct.
+                If something is wrong, send a correction request from your portal — an admin will review it and apply the change.
+              </p>
+            </div>
+          </div>
+          <dl className="space-y-4 border-t border-line pt-6 text-sm">
+            {rows.filter(([, v]) => v).map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-6">
+                <dt className="shrink-0 text-muted">{k}</dt>
+                <dd className="text-right font-medium text-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row">
+            {!hasOrder && driveOpen && (
+              <Link href="/membership/chapters" className="btn btn-primary btn-lg flex-1">
+                Continue to chapters <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+            <Link href="/account?correction=1" className={`btn ${hasOrder || !driveOpen ? 'btn-primary' : 'btn-ghost'} btn-lg flex-1`}>
+              Request a correction <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/account" className="btn btn-ghost btn-lg flex-1">Back to my portal</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1fr_380px]">

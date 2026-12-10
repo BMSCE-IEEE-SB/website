@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { MEMBERSHIP_DRIVE_OPEN } from '@/config/membership';
 import { loadDriveStatus } from '@/lib/pricing';
 
 const steps = [
@@ -18,7 +17,7 @@ const steps = [
 export default function Stepper() {
   const pathname = usePathname();
   const current = Math.max(0, steps.findIndex((s) => pathname?.startsWith(s.path)));
-  const [driveOpen, setDriveOpen] = useState(MEMBERSHIP_DRIVE_OPEN);
+  const [driveOpen, setDriveOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;

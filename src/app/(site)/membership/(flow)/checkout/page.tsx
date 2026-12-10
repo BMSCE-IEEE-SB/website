@@ -64,40 +64,75 @@ function CheckoutContent() {
   const [loadError, setLoadError] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CASH'>('UPI');
 
-  useEffect(() => {
-    let alive = true;
-    aliveRef.current = true;
+  // Fetch a fresh server quote, retrying once on transient network errors.
+  const requestIntent = useCallback(async (chapterIds: string[], tshirt: string, addon: boolean, fallbackError: string) => {
+    const attempt = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const response = await fetch('/api/checkout/intent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ chapterIds, isAddon: addon }),
+        cache: 'no-store',
+      });
+      const quote = await response.json().catch(() => null);
+      if (!response.ok || !quote) throw new Error(quote?.error || fallbackError);
+      return quote;
+    };
 
-    // If back button or direct navigation occurred after paying, redirect to /account
-    if (!isAddon && hasPaidCookie()) {
-      router.replace('/account');
-      return;
+    let quote;
+    try {
+      quote = await attempt();
+    } catch (err) {
+      if (!(err instanceof TypeError)) throw err;
+      await new Promise((r) => setTimeout(r, 500));
+      quote = await attempt();
     }
 
-    const onPageShow = () => {
-      if (!isAddon && hasPaidCookie()) {
-        router.replace('/account');
-      }
-    };
-    window.addEventListener('pageshow', onPageShow);
+    if (!aliveRef.current) return;
+    setCheckoutIntentId(quote.id);
+    setChapters(quote.chapters);
+    setBaseFee(Number(quote.base_fee));
+    setProgram(programOf(quote.program));
+    setOrderRef(quote.order_reference);
+    setVpa(quote.payee_vpa);
+    setPayee(quote.payee_name);
+    loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
+    saveIntentQuote({
+      fingerprint: cartFingerprint((quote.chapters as CartChapter[]).map((c) => c.id), addon ? '' : tshirt, addon),
+      intentId: quote.id,
+      chapters: quote.chapters,
+      baseFee: Number(quote.base_fee),
+      program: quote.program,
+      orderRef: quote.order_reference,
+      payeeVpa: quote.payee_vpa,
+      payeeName: quote.payee_name,
+      isAddon: addon,
+      savedAt: Date.now(),
+    });
+  }, []);
 
-    (async () => {
-      try {
-        if (!isAddon) {
-          const paid = await hasUserSubmittedPayment();
-          if (!alive) return;
-          if (paid) {
-            router.replace('/account');
-            return;
-          }
-        }
-
-        const active = await getCurrentUser().catch(() => null);
-        if (!alive) return;
-        if (!active) {
-          router.replace('/membership/register');
+  const loadCheckout = useCallback(async () => {
+    setLoadError('');
+    setIsLoading(true);
+    try {
+      if (!isAddon) {
+        const paid = await hasUserSubmittedPayment();
+        if (!aliveRef.current) return;
+        if (paid) {
+          router.replace('/account');
           return;
         }
+      }
+
+      const active = await getCurrentUser().catch(() => null);
+      if (!aliveRef.current) return;
+      if (!active) {
+        router.replace('/membership/register');
+        return;
+      }
       const cart = readCart();
       if (!cart) {
         // Opened checkout directly: the amount is unknown, so pick chapters first.
@@ -113,7 +148,7 @@ function CheckoutContent() {
         setProgram(programOf(cart.program));
         setOrderRef(getOrCreateOrderRef());
         const p = await loadPayee();
-        if (alive) {
+        if (aliveRef.current) {
           setVpa(p.vpa);
           setPayee(p.name);
           setTreasurerPhone(p.phone ?? '');
@@ -132,7 +167,7 @@ function CheckoutContent() {
         );
         const saved = readIntentQuote();
         if (saved && saved.fingerprint === fingerprint) {
-          if (!alive) return;
+          if (!aliveRef.current) return;
           setCheckoutIntentId(saved.intentId);
           setChapters(saved.chapters);
           setBaseFee(saved.baseFee);
@@ -144,52 +179,42 @@ function CheckoutContent() {
           // phone change shows immediately.
           loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
         } else {
-          const { data: session } = await supabase.auth.getSession();
-          const response = await fetch('/api/checkout/intent', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
-            body: JSON.stringify({ chapterIds: cart.chapters.map((chapter) => chapter.id), isAddon: addon }),
-            cache: 'no-store',
-          });
-          const quote = await response.json().catch(() => null);
-          if (!response.ok || !quote) throw new Error(quote?.error || 'Checkout could not be started.');
-          if (!alive) return;
-          setCheckoutIntentId(quote.id);
-          setChapters(quote.chapters);
-          setBaseFee(Number(quote.base_fee));
-          setProgram(programOf(quote.program));
-          setOrderRef(quote.order_reference);
-          setVpa(quote.payee_vpa);
-          setPayee(quote.payee_name);
-          loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
-          saveIntentQuote({
-            fingerprint,
-            intentId: quote.id,
-            chapters: quote.chapters,
-            baseFee: Number(quote.base_fee),
-            program: quote.program,
-            orderRef: quote.order_reference,
-            payeeVpa: quote.payee_vpa,
-            payeeName: quote.payee_name,
-            isAddon: addon,
-            savedAt: Date.now(),
-          });
+          await requestIntent(cart.chapters.map((chapter) => chapter.id), addon ? '' : (cart.tshirtSize || ''), addon, 'Checkout could not be started.');
         }
       }
-      if (alive) setIsLoading(false);
+      if (aliveRef.current) setIsLoading(false);
     } catch (err) {
-        if (alive) {
-          setLoadError(errorMessage(err, 'Checkout could not be loaded.'));
-          setIsLoading(false);
-        }
+      if (aliveRef.current) {
+        setLoadError(errorMessage(err, 'Checkout could not be loaded.'));
+        setIsLoading(false);
       }
-    })();
+    }
+  }, [router, demo, isAddon, requestIntent]);
+
+  useEffect(() => {
+    aliveRef.current = true;
+
+    // If back button or direct navigation occurred after paying, redirect to /account
+    if (!isAddon && hasPaidCookie()) {
+      router.replace('/account');
+      return;
+    }
+
+    const onPageShow = () => {
+      if (!isAddon && hasPaidCookie()) {
+        router.replace('/account');
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+
+    // loadCheckout only sets state after its first await.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadCheckout();
     return () => {
-      alive = false;
       aliveRef.current = false;
       window.removeEventListener('pageshow', onPageShow);
     };
-  }, [router, demo, isAddon]);
+  }, [router, loadCheckout]);
 
   // Mint a fresh server quote in place (same chapters + T-shirt). Used when
   // the saved quote turned out expired/consumed, so the student never has to
@@ -200,43 +225,14 @@ function CheckoutContent() {
     setError('');
     try {
       const addon = isAddon || baseFee === 0;
-      const { data: session } = await supabase.auth.getSession();
-      const response = await fetch('/api/checkout/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
-        body: JSON.stringify({ chapterIds: chapters.map((chapter) => chapter.id), isAddon: addon }),
-        cache: 'no-store',
-      });
-      const quote = await response.json().catch(() => null);
-      if (!response.ok || !quote) throw new Error(quote?.error || 'Your price quote could not be refreshed.');
-      if (!aliveRef.current) return;
-      setCheckoutIntentId(quote.id);
-      setChapters(quote.chapters);
-      setBaseFee(Number(quote.base_fee));
-      setProgram(programOf(quote.program));
-      setOrderRef(quote.order_reference);
-      setVpa(quote.payee_vpa);
-      setPayee(quote.payee_name);
-      loadPayee().then((p) => { if (aliveRef.current) setTreasurerPhone(p.phone ?? ''); }).catch(() => {});
-      saveIntentQuote({
-        fingerprint: cartFingerprint((quote.chapters as CartChapter[]).map((c) => c.id), addon ? '' : tshirtSize, addon),
-        intentId: quote.id,
-        chapters: quote.chapters,
-        baseFee: Number(quote.base_fee),
-        program: quote.program,
-        orderRef: quote.order_reference,
-        payeeVpa: quote.payee_vpa,
-        payeeName: quote.payee_name,
-        isAddon: addon,
-        savedAt: Date.now(),
-      });
+      await requestIntent(chapters.map((chapter) => chapter.id), addon ? '' : (tshirtSize || ''), addon, 'Your price quote could not be refreshed.');
       setError('');
     } catch (err) {
       if (aliveRef.current) setError(errorMessage(err, 'Your price quote could not be refreshed. Try again.'));
     } finally {
       if (aliveRef.current) setRefreshing(false);
     }
-  }, [chapters, tshirtSize, isAddon, baseFee]);
+  }, [chapters, tshirtSize, isAddon, baseFee, requestIntent]);
 
   const total = baseFee + chapters.reduce((s, c) => s + Number(c.price), 0);
   const upiLink = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payee)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderRef)}`;
@@ -386,7 +382,7 @@ function CheckoutContent() {
       {loadError && (
         <Alert tone="error" className="mt-6">
           {loadError}{' '}
-          <button type="button" onClick={() => window.location.reload()} className="font-semibold underline underline-offset-2">Retry</button>
+          <button type="button" onClick={loadCheckout} className="font-semibold underline underline-offset-2">Retry</button>
           {loadError.toLowerCase().includes('closed') ? (
             <Link href="/ieee-week" className="ml-2 font-semibold underline">Explore IEEE Week</Link>
           ) : (

@@ -39,6 +39,7 @@ export async function fetchOrders(): Promise<Order[]> {
     phone: o.profiles?.phone,
     ieee_member_id: o.profiles?.ieee_member_id,
     chapters: (o.order_items ?? []).map((i) => i.chapters?.name).filter((n): n is string => Boolean(n)),
+    items_total: (o.order_items ?? []).reduce((s, i) => s + Number(i.price_at_purchase ?? 0), 0),
   }));
 }
 
@@ -203,17 +204,20 @@ export function computeFlags(orders: Order[], pricing: Pricing | null): Map<stri
     if (list.length < 2) continue;
     for (const o of list) add(o.id, { kind: 'repeat-student', text: `This USN has ${list.length} active applications.` });
   }
-  if (pricing) {
-    const priceByCode = new Map(pricing.chapters.map((c) => [c.code, c]));
-    for (const o of orders) {
-      // The stored base fee is already program-priced; chapters use the order's program prices.
-      const expected = Number(o.base_fee) + (o.chapters ?? []).reduce((s, n) => {
+  const priceByCode = pricing ? new Map(pricing.chapters.map((c) => [c.code, c])) : null;
+  for (const o of orders) {
+    let expected: number | null = null;
+    if (typeof o.items_total === 'number') {
+      expected = Number(o.base_fee) + o.items_total;
+    } else if (priceByCode) {
+      // Demo-mode fallback where order_items snapshots aren't stored.
+      expected = Number(o.base_fee) + (o.chapters ?? []).reduce((s, n) => {
         const c = priceByCode.get(chapterCode(n));
         return s + (c ? programChapterPrice(c, o.program) : 0);
       }, 0);
-      if (Math.round(expected) !== Math.round(Number(o.total_amount))) {
-        add(o.id, { kind: 'amount', text: `Paid ₹${o.total_amount}, but base fee plus chapters comes to ₹${expected}.` });
-      }
+    }
+    if (expected !== null && Math.round(expected) !== Math.round(Number(o.total_amount))) {
+      add(o.id, { kind: 'amount', text: `Paid ₹${o.total_amount}, but base fee plus chapters comes to ₹${expected}.` });
     }
   }
   return flags;

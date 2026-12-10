@@ -34,6 +34,8 @@ export interface Order {
   verified_at?: string;
   rejection_reason?: string;
   chapters?: string[];
+  /** Sum of snapshotted order_items.price_at_purchase (live DB orders). */
+  items_total?: number;
   /** Admin-only fields */
   admin_note?: string;
   credentials_sent_at?: string;

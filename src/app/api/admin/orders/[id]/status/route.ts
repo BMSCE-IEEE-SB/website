@@ -9,6 +9,7 @@ type RegistrationOrder = {
   total_amount: number | string;
   tshirt_size: string | null;
   program: string;
+  drive_tag: string | null;
   profiles: {
     first_name: string | null;
     last_name: string | null;
@@ -50,6 +51,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           total_amount,
           tshirt_size,
           program,
+          drive_tag,
           profiles(first_name, last_name, usn, email, phone, department, year_of_study),
           order_items(chapters(name))
         `)
@@ -77,6 +79,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           amount: Number(orderData.total_amount),
           tshirtSize: orderData.tshirt_size,
           program: orderData.program ?? '',
+          driveTag: orderData.drive_tag ?? null,
           chapters,
         });
       }

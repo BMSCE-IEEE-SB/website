@@ -27,6 +27,7 @@ export interface Order {
   utr_reference?: string;
   payment_method?: string;
   order_reference: string;
+  drive_tag?: string;
   receipt_number?: string;
   tshirt_size?: string;
   status: OrderStatus;
@@ -454,6 +455,7 @@ export interface MembershipSettings {
   payee_vpa: string;
   payee_name: string;
   drive_year: number;
+  drive_tag?: string;
   is_drive_open: boolean;
   treasurer_name?: string;
   treasurer_role?: string;
@@ -480,6 +482,7 @@ export const DEFAULT_SETTINGS: MembershipSettings = {
   payee_vpa: 'neharamiah2006@oksbi',
   payee_name: 'Neha R',
   drive_year: 2026,
+  drive_tag: 'md-2',
   is_drive_open: false,
   treasurer_name: 'Neha Ramiah',
   treasurer_role: 'Treasurer and MDC',
@@ -499,7 +502,7 @@ export async function loadAdminSettings(): Promise<MembershipSettings> {
   if (isDemoMode()) return readJson(SETTINGS_KEY, DEFAULT_SETTINGS);
   const { data } = await supabase
     .from('membership_config')
-    .select('base_fee, payee_vpa, payee_name, drive_year, is_drive_open, treasurer_name, treasurer_role, treasurer_phone, signature_url')
+    .select('base_fee, payee_vpa, payee_name, drive_year, drive_tag, is_drive_open, treasurer_name, treasurer_role, treasurer_phone, signature_url')
     .eq('id', 1)
     .maybeSingle();
   if (!data) return DEFAULT_SETTINGS;
@@ -508,6 +511,7 @@ export async function loadAdminSettings(): Promise<MembershipSettings> {
     payee_vpa: data.payee_vpa,
     payee_name: data.payee_name,
     drive_year: data.drive_year ?? 2026,
+    drive_tag: data.drive_tag || 'md-2',
     is_drive_open: data.is_drive_open ?? false,
     treasurer_name: data.treasurer_name || DEFAULT_SETTINGS.treasurer_name,
     treasurer_role: data.treasurer_role || DEFAULT_SETTINGS.treasurer_role,

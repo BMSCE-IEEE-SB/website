@@ -14,6 +14,7 @@ export async function appendRegistrationToSheet(data: {
   tshirtSize: string | null;
   chapters: string;
   program: string;
+  driveTag?: string | null;
 }) {
   const serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
@@ -53,6 +54,7 @@ export async function appendRegistrationToSheet(data: {
         'Amount',
         'T-Shirt Size',
         'Chapters',
+        'Drive Tag',
         'Timestamp'
       ]);
     }
@@ -70,6 +72,7 @@ export async function appendRegistrationToSheet(data: {
       'Amount': data.amount,
       'T-Shirt Size': data.tshirtSize || 'N/A',
       'Chapters': data.chapters,
+      'Drive Tag': data.driveTag || '',
       'Timestamp': new Date().toISOString(),
     });
   } catch (error) {

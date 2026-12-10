@@ -79,6 +79,7 @@ export default function MembersPage() {
   const { admin, orders, reload, toast } = useAdmin();
   const isSac = (admin.role ?? 'admin').toLowerCase() === 'sac';
   const [chapter, setChapter] = useState('all');
+  const [driveTag, setDriveTag] = useState('all');
   const [creds, setCreds] = useState<'all' | 'waiting' | 'sent'>('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -98,12 +99,15 @@ export default function MembersPage() {
   const chapterCounts = chapterInfo.map((c) => ({ ...c, count: members.filter((m) => (m.chapters ?? []).some((n) => chapterCode(n) === c.code)).length }));
   const waiting = members.filter((m) => !m.credentials_sent_at).length;
 
+  const driveTagOptions = useMemo(() => [...new Set(members.map((m) => m.drive_tag).filter(Boolean))].sort().reverse() as string[], [members]);
+
   const list = members.filter((m) => {
     if (chapter !== 'all' && !(m.chapters ?? []).some((n) => chapterCode(n) === chapter)) return false;
+    if (driveTag !== 'all' && (m.drive_tag ?? '') !== driveTag) return false;
     if (creds === 'waiting' && m.credentials_sent_at) return false;
     if (creds === 'sent' && !m.credentials_sent_at) return false;
     const q = query.trim().toLowerCase();
-    return !q || [m.student_name, m.usn, m.email, m.ieee_member_id].some((v) => v?.toLowerCase().includes(q));
+    return !q || [m.student_name, m.usn, m.email, m.ieee_member_id, m.drive_tag].some((v) => v?.toLowerCase().includes(q));
   });
 
   const selectedList = list.filter((m) => selected.has(m.id));
@@ -127,8 +131,8 @@ export default function MembersPage() {
   const exportRoster = (rows: Order[]) =>
     downloadCsv(
       `bmsce_ieee_roster_${chapter === 'all' ? 'all' : chapter.replace('/', '-')}_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Full name', 'Email', 'USN', 'Department', 'Year', 'Program', 'Phone', 'Chapters', 'IEEE member ID', 'Verified on', 'Credentials sent'],
-      rows.map((m) => [m.student_name, m.email, m.usn, m.department, m.year_of_study, PROGRAM_LABELS[programOf(m.program)], m.phone, (m.chapters ?? []).map(chapterCode).join('; '), m.ieee_member_id ?? '', m.verified_at?.slice(0, 10) ?? '', m.credentials_sent_at ? 'Yes' : 'No']),
+      ['Full name', 'Email', 'USN', 'Department', 'Year', 'Program', 'Drive tag', 'Phone', 'Chapters', 'IEEE member ID', 'Verified on', 'Credentials sent'],
+      rows.map((m) => [m.student_name, m.email, m.usn, m.department, m.year_of_study, PROGRAM_LABELS[programOf(m.program)], m.drive_tag ?? '', m.phone, (m.chapters ?? []).map(chapterCode).join('; '), m.ieee_member_id ?? '', m.verified_at?.slice(0, 10) ?? '', m.credentials_sent_at ? 'Yes' : 'No']),
     );
 
   const bccAll = list.map((m) => m.email).filter(Boolean).join(',');
@@ -188,10 +192,18 @@ export default function MembersPage() {
       </div>
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="tablist" className="inline-flex gap-1 self-start rounded-full bg-white p-1 shadow-sm">
-          {([['all', 'All'], ['waiting', 'Credentials pending'], ['sent', 'Credentials sent']] as const).map(([v, l]) => (
-            <button key={v} type="button" role="tab" aria-selected={creds === v} onClick={() => setCreds(v)} className="tab">{l}</button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" className="inline-flex gap-1 self-start rounded-full bg-white p-1 shadow-sm">
+            {([['all', 'All'], ['waiting', 'Credentials pending'], ['sent', 'Credentials sent']] as const).map(([v, l]) => (
+              <button key={v} type="button" role="tab" aria-selected={creds === v} onClick={() => setCreds(v)} className="tab">{l}</button>
+            ))}
+          </div>
+          {driveTagOptions.length > 0 && (
+            <select value={driveTag} onChange={(e) => setDriveTag(e.target.value)} className="input w-auto rounded-full py-2 text-sm" aria-label="Filter by drive">
+              <option value="all">All drives</option>
+              {driveTagOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          )}
         </div>
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -207,7 +219,12 @@ export default function MembersPage() {
             <div className="flex items-start gap-3">
               <input type="checkbox" checked={selected.has(m.id)} onChange={() => setSelected((p) => { const n = new Set(p); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })} aria-label={`Select ${m.student_name}`} className="mt-1 h-4 w-4 accent-brand-navy" />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-ink">{m.student_name}</p>
+                <p className="font-semibold text-ink">
+                  {m.student_name}
+                  {m.drive_tag && (
+                    <span className="ml-1.5 rounded-full bg-paper px-2 py-0.5 font-mono text-[10px] font-bold text-brand-navy ring-1 ring-line">{m.drive_tag}</span>
+                  )}
+                </p>
                 <p className="text-xs text-muted"><span className="font-mono text-brand-navy">{m.usn}</span> · {m.department} · Year {m.year_of_study}</p>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {(m.chapters ?? []).length ? (m.chapters ?? []).map((n) => {
@@ -262,6 +279,9 @@ export default function MembersPage() {
                       {m.student_name}
                       {programOf(m.program) === 'PG' && (
                         <span className="ml-1.5 rounded-full bg-brand-orange/10 px-2 py-0.5 text-[10px] font-bold text-brand-orange">PG</span>
+                      )}
+                      {m.drive_tag && (
+                        <span className="ml-1.5 rounded-full bg-paper px-2 py-0.5 font-mono text-[10px] font-bold text-brand-navy ring-1 ring-line">{m.drive_tag}</span>
                       )}
                     </p>
                     <p className="text-xs text-muted"><span className="font-mono text-brand-navy">{m.usn}</span> · {m.department} · Year {m.year_of_study}</p>

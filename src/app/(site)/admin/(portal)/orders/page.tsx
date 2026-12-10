@@ -69,6 +69,7 @@ export default function ApplicationsPage() {
   const [chapter, setChapter] = useState('all');
   const [dept, setDept] = useState('all');
   const [program, setProgram] = useState<'all' | 'UG' | 'PG'>('all');
+  const [driveTag, setDriveTag] = useState('all');
   const [range, setRange] = useState<'all' | '7' | '30'>('all');
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [sort, setSort] = useState<Sort>('newest');
@@ -116,14 +117,15 @@ export default function ApplicationsPage() {
       if (chapter !== 'all' && !(o.chapters ?? []).some((n) => chapterCode(n) === chapter)) return false;
       if (dept !== 'all' && o.department !== dept) return false;
       if (program !== 'all' && programOf(o.program) !== program) return false;
+      if (driveTag !== 'all' && (o.drive_tag ?? '') !== driveTag) return false;
       if (since && new Date(o.created_at).getTime() < since) return false;
       if (!q) return true;
-      return [o.order_reference, o.student_name, o.usn, o.email, o.utr_reference, o.phone].some((v) => v?.toLowerCase().includes(q));
+      return [o.order_reference, o.student_name, o.usn, o.email, o.utr_reference, o.phone, o.drive_tag].some((v) => v?.toLowerCase().includes(q));
     });
     return list.sort((a, b) =>
       sort === 'amount' ? Number(b.total_amount) - Number(a.total_amount) : sort === 'oldest' ? a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at),
     );
-  }, [orders, status, query, chapter, dept, program, range, flaggedOnly, sort, flags, nowTs]);
+  }, [orders, status, query, chapter, dept, program, driveTag, range, flaggedOnly, sort, flags, nowTs]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const safePage = Math.min(page, pages - 1);
@@ -131,6 +133,7 @@ export default function ApplicationsPage() {
   const open = openId ? orders.find((o) => o.id === openId) ?? null : null;
   const selectedOrders = orders.filter((o) => selected.has(o.id));
   const deptOptions = useMemo(() => [...new Set(orders.map((o) => o.department).filter(Boolean))] as string[], [orders]);
+  const driveTagOptions = useMemo(() => [...new Set(orders.map((o) => o.drive_tag).filter(Boolean))].sort().reverse() as string[], [orders]);
 
   const resetPage = () => {
     setPage(0);
@@ -205,9 +208,9 @@ export default function ApplicationsPage() {
   const exportCsv = (list: Order[]) =>
     downloadCsv(
       `bmsce_ieee_applications_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Order ref', 'Name', 'USN', 'Email', 'Phone', 'Department', 'Year', 'Program', 'Chapters', 'Amount', 'Status', 'UTR', 'Submitted', 'Verified', 'Flags', 'Note'],
+      ['Order ref', 'Drive tag', 'Name', 'USN', 'Email', 'Phone', 'Department', 'Year', 'Program', 'Chapters', 'Amount', 'Status', 'UTR', 'Submitted', 'Verified', 'Flags', 'Note'],
       list.map((o) => [
-        o.order_reference, o.student_name, o.usn, o.email, o.phone, o.department, o.year_of_study, PROGRAM_LABELS[programOf(o.program)], (o.chapters ?? []).map(chapterCode).join('; '),
+        o.order_reference, o.drive_tag ?? '', o.student_name, o.usn, o.email, o.phone, o.department, o.year_of_study, PROGRAM_LABELS[programOf(o.program)], (o.chapters ?? []).map(chapterCode).join('; '),
         o.total_amount, o.status, o.utr_reference, o.created_at, o.verified_at ?? '', (flags.get(o.id) ?? []).map((f) => f.kind).join('; '), o.admin_note ?? '',
       ]),
     );
@@ -320,6 +323,12 @@ export default function ApplicationsPage() {
             <option value="UG">Undergraduate</option>
             <option value="PG">Postgraduate</option>
           </select>
+          {driveTagOptions.length > 0 && (
+            <select value={driveTag} onChange={(e) => { setDriveTag(e.target.value); resetPage(); }} className="input w-auto rounded-full py-2 text-sm" aria-label="Filter by drive">
+              <option value="all">All drives</option>
+              {driveTagOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          )}
           <select value={range} onChange={(e) => { setRange(e.target.value as typeof range); resetPage(); }} className="input w-auto rounded-full py-2 text-sm" aria-label="Date range">
             <option value="all">Any time</option>
             <option value="7">Last 7 days</option>
@@ -383,7 +392,14 @@ export default function ApplicationsPage() {
                       </p>
                     </div>
                     <div className="col-start-2 text-sm lg:col-start-auto">
-                      <p className="font-mono text-xs font-semibold text-ink">{o.order_reference}{o.receipt_number ? ` · ${o.receipt_number}` : ''}</p>
+                      <p className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold text-ink">
+                        <span>{o.order_reference}{o.receipt_number ? ` · ${o.receipt_number}` : ''}</span>
+                        {o.drive_tag && (
+                          <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-bold text-brand-navy ring-1 ring-line">
+                            {o.drive_tag}
+                          </span>
+                        )}
+                      </p>
                       <p className="text-xs text-muted">{timeAgo(o.created_at)} · UTR {o.utr_reference ?? '—'}{o.tshirt_size ? ` · Size ${o.tshirt_size}` : ''}</p>
                     </div>
                     <div className="col-start-2 lg:col-start-auto"><ChapterChips names={o.chapters} /></div>
